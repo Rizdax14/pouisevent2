@@ -3,6 +3,9 @@
   var $ = function (id) { return document.getElementById(id); };
   var form = $("form"), pay = $("pay"), guests = $("guests"), places = 1;
 
+  // No pinch zoom: iPhones ignore the viewport setting, so the gesture itself is cancelled
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+
   // Glitter: same colours and same spread as the poster (denser at the top)
   var seed = 7, html = "";
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }

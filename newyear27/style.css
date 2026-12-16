@@ -3,7 +3,7 @@
 @font-face{font-family:"Libre Bodoni";font-style:italic;font-weight:400 700;font-display:swap;src:url(/newyear27/bodoni-italic.woff2) format("woff2")}
 :root{--night:#23241a;--cream:#fbeedd;--pink:#ff8fb3;--lagoon:#5fd3cf;--sun:#ffcf6b;--line:rgba(251,238,221,.5);--pad:clamp(20px,6vw,28px)}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{touch-action:pan-x pan-y;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{background:var(--night);color:var(--cream);font:17px/1.45 "Libre Bodoni","Bodoni MT",Didot,serif;word-spacing:.08em}
 [hidden]{display:none!important}
 img{display:block;max-width:100%}
