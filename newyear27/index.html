@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nouvel An au Spring Break, Bière Leverculsec</title>
+<meta name="description" content="Jeudi 31 décembre, 20h à 4h, au Spring Break à Saint-Étienne. 35 € avec le buffet et 5 jetons boisson. Préventes uniquement.">
+<meta name="theme-color" content="#23241a">
+<meta property="og:title" content="Nouvel An au Spring Break">
+<meta property="og:description" content="Jeudi 31 décembre, 20h à 4h, Saint-Étienne. 35 € la place, en prévente avant le 25 décembre.">
+<meta property="og:image" content="https://leverculsec.com/newyear27/partage.jpg">
+<meta property="og:url" content="https://leverculsec.com/NewYear27">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preload" href="/newyear27/bodoni.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/newyear27/style.css?v=1">
+</head>
+<body>
+<main>
+  <section class="poster">
+    <div class="photo"><img src="/newyear27/photo.webp" width="896" height="1200" alt="Un Père Noël aux platines, devant le bar du Spring Break"></div>
+    <div class="sparks" aria-hidden="true"></div>
+    <div class="top">
+      <p class="row"><span>31 décembre</span><span>Bière Leverculsec</span><span>Saint-Étienne</span></p>
+      <div class="title">
+        <h1><img src="/newyear27/titre.webp" width="1690" height="724" alt="Nouvel An"></h1>
+        <p>Le réveillon du club<br>au <b>Spring Break</b></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="side">
+    <section class="info">
+      <p class="date"><b>Jeudi 31 déc.</b>
+        <span>20h <svg viewBox="0 0 40 16" role="img" aria-label="à"><path d="M1 8h36M30 2c1 4 4 6 8 6-4 0-7 2-8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> 4h</span></p>
+      <p class="addr"><b>Spring Break</b> · rue des Martyrs de Vingré, Saint-Étienne</p>
+      <div class="deal"><strong>35€</strong>
+        <p>La soirée, le <em>buffet</em> et <em>5 jetons boisson</em> : bière, vin, soft, cocktail, alcool + diluant ou shot.</p></div>
+      <p class="after">Jetons finis ? Profite du tarif réduit toute la nuit !</p>
+      <a class="btn" id="go" href="#reserver">Prendre ma place</a>
+      <p class="limit">Paye ta place avant le 25 décembre</p>
+      <p class="door">Pas d'entrée sur place</p>
+    </section>
+
+    <section class="book" id="reserver">
+      <div id="notice" class="notice" role="status" hidden></div>
+      <form id="form" novalidate>
+        <h2><img src="/newyear27/place.webp" alt="Ta place" loading="lazy"></h2>
+        <div class="two">
+          <label>Prénom<input name="first_name" autocomplete="given-name" maxlength="60" required></label>
+          <label>Nom<input name="last_name" autocomplete="family-name" maxlength="60" required></label>
+        </div>
+        <label>E-mail<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" required></label>
+        <div class="count">
+          <span id="count-label">Nombre de places</span>
+          <div role="group" aria-labelledby="count-label">
+            <button type="button" id="less" aria-label="Une place de moins">−</button>
+            <output id="places" aria-live="polite">1</output>
+            <button type="button" id="more" aria-label="Une place de plus">+</button>
+          </div>
+        </div>
+        <div id="guests"></div>
+        <p id="error" class="error" role="alert" hidden></p>
+        <button class="btn" id="pay" type="submit">Payer 35 €</button>
+        <p class="small">Paiement par carte sur HelloAsso. HelloAsso peut te proposer une contribution volontaire : tu peux la mettre à 0 €. Les noms servent à la liste d'entrée, l'e-mail à te joindre pour la soirée.</p>
+      </form>
+
+      <div id="paid" hidden>
+        <h2><img src="/newyear27/merci.webp" alt="Merci"></h2>
+        <p class="lead" id="paid-text"></p>
+        <ul id="paid-names"></ul>
+        <p>Donne ton nom à l'entrée, jeudi 31 décembre à partir de 20h. Garde cette page ou fais une capture.</p>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="/newyear27/page.js?v=1"></script>
+</body>
+</html>

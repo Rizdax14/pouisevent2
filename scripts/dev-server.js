@@ -1,4 +1,4 @@
-// Local dev server: serves the static site and runs api/insta/[route].js like Vercel Node functions.
+// Local dev server: serves the static site and runs api/<group>/[route].js like Vercel Node functions.
 // Usage: node scripts/dev-server.js [port]   (reads .env.local if present)
 const http = require("http");
 const fs = require("fs");
@@ -15,7 +15,7 @@ if (fs.existsSync(envFile)) {
   }
 }
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".css": "text/css" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2" };
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -30,12 +30,12 @@ function readBody(req) {
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   if (url.pathname.startsWith("/api/")) {
-    // like Vercel: /api/insta/<route> → api/insta/[route].js with req.query.route
-    const m = url.pathname.match(/^\/api\/insta\/([a-z-]+)$/);
-    const file = m ? path.join(ROOT, "api/insta/[route].js") : null;
+    // like Vercel: /api/<group>/<route> → api/<group>/[route].js with req.query.route
+    const m = url.pathname.match(/^\/api\/(insta|newyear)\/([a-z-]+)$/);
+    const file = m ? path.join(ROOT, `api/${m[1]}/[route].js`) : null;
     if (!file) { res.writeHead(404); return res.end("not found"); }
     delete require.cache[require.resolve(file)];
-    req.query = { ...Object.fromEntries(url.searchParams), route: m[1] };
+    req.query = { ...Object.fromEntries(url.searchParams), route: m[2] };
     req.body = req.method === "POST" ? await readBody(req) : undefined;
     res.status = (c) => { res.statusCode = c; return res; };
     res.json = (o) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(o)); };
@@ -43,7 +43,7 @@ http.createServer(async (req, res) => {
     try { await require(file)(req, res); } catch (e) { res.statusCode = 500; res.end(String(e.stack || e)); }
     return;
   }
-  let p = path.join(ROOT, decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
+  let p = path.join(ROOT, decodeURIComponent(url.pathname === "/" ? "/index.html" : /^\/newyear27\/?$/i.test(url.pathname) ? "/newyear27/index.html" : url.pathname));
   if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end("not found"); }
   res.writeHead(200, { "Content-Type": TYPES[path.extname(p)] || "application/octet-stream" });
   fs.createReadStream(p).pipe(res);

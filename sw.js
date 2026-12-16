@@ -1,5 +1,5 @@
 // VERSION: bump this string to force cache clear on all clients
-const CACHE_VERSION = 'pouis-v2-' + '20261015163007';
+const CACHE_VERSION = 'pouis-v2-' + '20261217100000';
 const ASSETS = [
   '/',
   '/index.html',
@@ -34,7 +34,8 @@ self.addEventListener('activate', e => {
       .then(() => {
         // Tell all clients to reload so they get fresh content
         return self.clients.matchAll({ type: 'window' }).then(clients => {
-          clients.forEach(client => client.navigate(client.url));
+          // …except the ticket page: a reload would wipe the form being filled in
+          clients.filter(client => !/newyear27/i.test(client.url)).forEach(client => client.navigate(client.url));
         });
       })
   );
@@ -51,7 +52,7 @@ self.addEventListener('fetch', e => {
   }
 
   // Generated visuals depend on live data: never cache them (cache-first would serve a stale render)
-  if (url.includes('/api/')) {
+  if (url.includes('/api/') || /\/newyear27/i.test(url)) { // the ticket page too: always fresh
     e.respondWith(fetch(e.request));
     return;
   }

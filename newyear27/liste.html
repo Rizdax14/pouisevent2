@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Liste d'entrée du Nouvel An</title>
+<link rel="stylesheet" href="/newyear27/style.css?v=1">
+<style>body{padding:28px 20px 60px}main{display:block;max-width:640px;margin:auto}h1{font-size:30px;line-height:1.2}ol{margin:20px 0 0 1.6em}li{padding:8px 0;border-bottom:1px solid var(--line)}li span{display:block;font-size:14px;opacity:.8;overflow-wrap:anywhere}
+@media print{body{background:#fff;color:#000}form,button{display:none!important}}</style>
+</head>
+<body>
+<main>
+  <h1>Liste d'entrée du Nouvel An</h1>
+  <form id="f"><label>Clé admin (la même que pour l'onglet Réseaux)<input id="k" type="password" autocomplete="current-password" required></label><button class="btn">Voir la liste</button></form>
+  <p id="m" class="lead" role="status" style="margin-top:20px"></p>
+  <ol id="l"></ol>
+</main>
+<script>
+(function () {
+  var STORE = "foot_insta_admin_key", $ = function (i) { return document.getElementById(i); };
+  async function load(key) {
+    $("m").textContent = "Vérification des paiements…";
+    try {
+      var r = await fetch("/api/newyear/list", { headers: { "x-insta-admin-key": key } }), j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      $("f").hidden = true;
+      $("m").textContent = j.places + " place" + (j.places > 1 ? "s" : "") + " payée" + (j.places > 1 ? "s" : "") + ", " + j.total_cents / 100 + " €" +
+        (j.unchecked ? ". " + j.unchecked + " commande(s) non vérifiée(s) : recharge la page." : "");
+      var people = [];
+      j.tickets.forEach(function (t) {
+        [t].concat(t.guests).forEach(function (p, i) { people.push({ n: p.last_name.toUpperCase() + " " + p.first_name, by: i ? "payé par " + t.first_name + " " + t.last_name : t.email }); });
+      });
+      people.sort(function (a, b) { return a.n.localeCompare(b.n, "fr"); });
+      $("l").replaceChildren.apply($("l"), people.map(function (p) {
+        var li = document.createElement("li"), s = document.createElement("span"); li.textContent = p.n; s.textContent = p.by; li.appendChild(s); return li;
+      }));
+    } catch (e) { $("m").textContent = e.message || "Liste indisponible."; }
+  }
+  $("f").onsubmit = function (e) { e.preventDefault(); load($("k").value.trim()); };
+  var saved = null; try { saved = localStorage.getItem(STORE); } catch (e) {}
+  if (saved) { $("k").value = saved; load(saved); }
+})();
+</script>
+</body>
+</html>

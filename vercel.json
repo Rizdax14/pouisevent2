@@ -1,5 +1,12 @@
 {
   "outputDirectory": ".",
+  "rewrites": [
+    { "source": "/NewYear27", "destination": "/newyear27/index.html" },
+    { "source": "/newyear27", "destination": "/newyear27/index.html" },
+    { "source": "/Newyear27", "destination": "/newyear27/index.html" },
+    { "source": "/newYear27", "destination": "/newyear27/index.html" },
+    { "source": "/NEWYEAR27", "destination": "/newyear27/index.html" }
+  ],
   "headers": [
     {
       "source": "/index.html",
