@@ -67,6 +67,7 @@ legend{color:var(--lagoon);font-style:italic}
 fieldset label{margin-top:4px}
 .error{margin-top:18px;color:var(--pink);font-weight:700}
 .small{margin-top:20px;font-size:14px;opacity:.85}
+.small a{color:var(--sun)}
 .notice{margin-bottom:26px;padding:14px 16px;border:1px solid var(--sun);border-radius:10px;color:var(--sun)}
 .lead{font-size:21px}
 #paid ul{list-style:none;margin:16px 0;border-top:1px solid var(--line)}
