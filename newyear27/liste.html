@@ -10,19 +10,20 @@
 <body>
 <main>
   <h1>Liste d'entrée du Nouvel An</h1>
-  <form id="f"><label>Clé admin (la même que pour l'onglet Réseaux)<input id="k" type="password" autocomplete="current-password" required></label><button class="btn">Voir la liste</button></form>
+  <form id="f"><label>Clé admin<input id="k" type="password" autocomplete="current-password" required></label><button class="btn">Voir la liste</button></form>
   <p id="m" class="lead" role="status" style="margin-top:20px"></p>
   <ol id="l"></ol>
 </main>
 <script>
 (function () {
-  var STORE = "foot_insta_admin_key", $ = function (i) { return document.getElementById(i); };
+  var STORE = "bl_admin_key", $ = function (i) { return document.getElementById(i); };
   async function load(key) {
     $("m").textContent = "Vérification des paiements…";
     try {
       var r = await fetch("/api/newyear/list", { headers: { "x-insta-admin-key": key } }), j = await r.json();
       if (!r.ok) throw new Error(j.error);
       $("f").hidden = true;
+      try { localStorage.setItem(STORE, key); } catch (e) {}
       $("m").textContent = j.places + " place" + (j.places > 1 ? "s" : "") + " payée" + (j.places > 1 ? "s" : "") + ", " + j.total_cents / 100 + " €" +
         (j.unchecked ? ". " + j.unchecked + " commande(s) non vérifiée(s) : recharge la page." : "");
       var people = [];

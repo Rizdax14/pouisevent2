@@ -1,11 +1,26 @@
 {
   "outputDirectory": ".",
   "rewrites": [
-    { "source": "/NewYear27", "destination": "/newyear27/index.html" },
-    { "source": "/newyear27", "destination": "/newyear27/index.html" },
-    { "source": "/Newyear27", "destination": "/newyear27/index.html" },
-    { "source": "/newYear27", "destination": "/newyear27/index.html" },
-    { "source": "/NEWYEAR27", "destination": "/newyear27/index.html" }
+    {
+      "source": "/NewYear27",
+      "destination": "/newyear27/index.html"
+    },
+    {
+      "source": "/newyear27",
+      "destination": "/newyear27/index.html"
+    },
+    {
+      "source": "/Newyear27",
+      "destination": "/newyear27/index.html"
+    },
+    {
+      "source": "/newYear27",
+      "destination": "/newyear27/index.html"
+    },
+    {
+      "source": "/NEWYEAR27",
+      "destination": "/newyear27/index.html"
+    }
   ],
   "headers": [
     {
@@ -42,67 +57,6 @@
           "value": "no-cache, no-store, must-revalidate"
         }
       ]
-    },
-    {
-      "source": "/foot.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        }
-      ]
-    },
-    {
-      "source": "/foot-logic.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        }
-      ]
-    },
-    {
-      "source": "/foot-ui.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        }
-      ]
-    },
-    {
-      "source": "/foot-theme.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        }
-      ]
-    },
-    {
-      "source": "/insta-logic.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        }
-      ]
-    },
-    {
-      "source": "/foot-display.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        }
-      ]
     }
-  ],
-  "functions": {
-    "api/insta/*.js": {
-      "memory": 1024,
-      "maxDuration": 60,
-      "includeFiles": "{fonts/**,assets/insta/**,insta-logic.js,foot-logic.js,lib/**,node_modules/harfbuzzjs/**}"
-    }
-  }
+  ]
 }

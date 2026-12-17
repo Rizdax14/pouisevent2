@@ -31,7 +31,7 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   if (url.pathname.startsWith("/api/")) {
     // like Vercel: /api/<group>/<route> → api/<group>/[route].js with req.query.route
-    const m = url.pathname.match(/^\/api\/(insta|newyear)\/([a-z-]+)$/);
+    const m = url.pathname.match(/^\/api\/(newyear)\/([a-z-]+)$/);
     const file = m ? path.join(ROOT, `api/${m[1]}/[route].js`) : null;
     if (!file) { res.writeHead(404); return res.end("not found"); }
     delete require.cache[require.resolve(file)];

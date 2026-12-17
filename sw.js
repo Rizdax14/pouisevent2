@@ -1,16 +1,9 @@
 // VERSION: bump this string to force cache clear on all clients
-const CACHE_VERSION = 'pouis-v2-' + '20261217100000';
+const CACHE_VERSION = 'pouis-v2-' + '20261217140000';
 const ASSETS = [
   '/',
   '/index.html',
   '/utopia-events.js',
-  '/foot-logic.js',
-  '/foot-theme.js',
-  '/insta-logic.js',
-  '/foot-display.js',
-  '/foot-ui.js',
-  '/foot-room.js',
-  '/foot.js',
   '/manifest.json',
 ];
 
@@ -51,14 +44,14 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Generated visuals depend on live data: never cache them (cache-first would serve a stale render)
-  if (url.includes('/api/') || /\/newyear27/i.test(url)) { // the ticket page too: always fresh
+  // The API and the ticket page: always fresh
+  if (url.includes('/api/') || /\/newyear27/i.test(url)) {
     e.respondWith(fetch(e.request));
     return;
   }
 
   // Network first for main app files — always get latest
-  if (url.includes('utopia-events.js') || url.includes('foot-logic.js') || url.includes('insta-logic.js') || url.includes('foot-theme.js') || url.includes('foot-display.js') || url.includes('foot-ui.js') || url.includes('foot-room.js') || url.includes('foot.js') || url.includes('index.html') || url.endsWith('/')) {
+  if (url.includes('utopia-events.js') || url.includes('index.html') || url.endsWith('/')) {
     e.respondWith(
       fetch(e.request)
         .then(res => {
