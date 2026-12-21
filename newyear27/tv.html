@@ -94,7 +94,7 @@ body.setup{cursor:auto}
 <div class="setup-box" id="setup">
   <form id="f"><h1>Écran du bar</h1><p>À faire une fois sur cet ordinateur : il retient tout.</p>
     <label>Clé admin<input id="k" type="password" autocomplete="current-password" required></label>
-    <label>Client ID de l'appli Spotify<input id="cid" autocomplete="off" spellcheck="false" placeholder="facultatif"></label>
+    <label>Client ID de l'appli Spotify<input id="cid" autocomplete="off" spellcheck="false" placeholder="déjà rempli"></label>
     <p class="small">Sans Client ID, l'écran marche sans la musique. Pour le créer : <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com</a>, avec comme Redirect URI <b id="ruri"></b></p>
     <p id="m" class="error" role="alert"></p><button class="btn">Lancer l'écran</button></form>
 </div>
@@ -103,6 +103,7 @@ body.setup{cursor:auto}
 (function () {
   var $ = function (i) { return document.getElementById(i); };
   var KEY = "bl_admin_key", SP = "ny_spotify", CID = "ny_spotify_cid", OFFSET = "ny_lyrics_offset";
+  var DEFAULT_CID = "5dbf2cd9096943998950808388cb7bef"; // public Client ID of the Spotify app (not a secret)
   var REDIRECT = location.origin + "/newyear27/tv.html";
   var q = new URLSearchParams(location.search);
   // ?demo=30 : midnight in 30 seconds, to rehearse
@@ -328,7 +329,7 @@ body.setup{cursor:auto}
       catch (e) { $("m").textContent = "Spotify a refusé la connexion : " + e.message; }
       sessionStorage.removeItem("ny_pkce"); history.replaceState(null, "", REDIRECT + (q.get("demo") ? "?demo=" + q.get("demo") : ""));
     } else if (q.get("error")) { $("m").textContent = "Connexion Spotify annulée."; store(CID, null); history.replaceState(null, "", REDIRECT); }
-    $("cid").value = load(CID) || "";
+    $("cid").value = load(CID) || DEFAULT_CID;
     var saved = load(KEY);
     if (saved && !$("m").textContent) start(saved, load(CID)); else if (saved) $("k").value = saved;
   })();
