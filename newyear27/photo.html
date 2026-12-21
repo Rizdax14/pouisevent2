@@ -54,7 +54,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
     <span class="zoomtag" id="ztag">1×</span>
     <div class="zooms" id="zooms"></div>
   </div>
-  <div class="strip">Nouvel An 2027</div>
+  <div class="strip" id="strip">New Year 27'</div>
 </div>
 
 <!-- camera -->
@@ -66,7 +66,6 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 
 <!-- after the shot -->
 <div class="actions" id="after" hidden>
-  <input id="name" maxlength="30" autocomplete="given-name" placeholder="Ton prénom sous la photo (facultatif)">
   <p id="error" class="error" role="alert" hidden></p>
   <button class="btn" id="send" type="button">Envoyer sur l'écran</button>
   <button class="btn ghost" id="retake" type="button">Reprendre</button>
@@ -87,7 +86,9 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   var $ = function (i) { return document.getElementById(i); };
   var code = new URLSearchParams(location.search).get("c");
   if (!code) { $("nocode").hidden = false; return; }
-  try { $("name").value = localStorage.getItem("ny_photo_name") || ""; } catch (e) {}
+  // the strip of the polaroid shows the time, like on the bar's screen
+  function stamp() { $("strip").textContent = "New Year 27' | " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }); }
+  stamp(); setInterval(function () { if (!$("bar").hidden) stamp(); }, 5000);
 
   var stream = null, track = null, caps = {}, facing = "environment", lens = "main", ultraId = null, devicesChecked = false;
   var zoom = 1, hwZoom = false, zMin = 1, zMax = 3, factor = 1, flashOn = false, data = null, imgCap = null, realFlash = false;
@@ -249,9 +250,8 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   function fail(t) { $("error").textContent = t; $("error").hidden = !t; }
   $("send").onclick = function () {
     if (!data) return;
-    var name = $("name").value.trim(); try { localStorage.setItem("ny_photo_name", name); } catch (x) {}
     $("send").disabled = true; $("send").textContent = "Envoi…"; fail("");
-    fetch("/api/newyear/photo-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code, name: name, image: data }) })
+    fetch("/api/newyear/photo-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code, name: "", image: data }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "L'envoi n'a pas marché. Réessaie."); }); })
       .then(function () { data = null; show("done"); })
       .catch(function (err) { fail(err instanceof TypeError ? "Pas de connexion. Réessaie dans un instant." : err.message); })

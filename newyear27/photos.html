@@ -32,7 +32,7 @@
     $("g").replaceChildren.apply($("g"), photos.slice().reverse().map(function (p) {
       var d = document.createElement("div"), img = document.createElement("img"), t = document.createElement("p"), b = document.createElement("button");
       d.className = "ph" + (p.hidden ? " off" : ""); img.src = p.url; img.loading = "lazy"; img.alt = "";
-      t.textContent = (p.name || "Sans prénom") + " · " + new Date(p.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      t.textContent = (p.name ? p.name + " · " : "Photo de ") + new Date(p.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
       b.textContent = p.hidden ? "Remettre à l'écran" : "Retirer de l'écran";
       b.onclick = function () { b.disabled = true; api("photo-hide", { id: p.id, hidden: !p.hidden }).then(load).catch(function (e) { alert(e.message); b.disabled = false; }); };
       d.append(img, t, b); return d;

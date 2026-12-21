@@ -126,7 +126,7 @@ body.setup,body.mouse{cursor:auto}
   function fakePhotos() {
     var n = Math.min(FAKE_NAMES.length, 4 + Math.floor((Date.now() - fakeStart) / 20000));   // one more every 20 s
     var out = [];
-    for (var i = n - 1; i >= 0; i--) out.push({ id: "fake" + i, url: "https://picsum.photos/seed/leverculsec" + i + "/1080/1350", name: FAKE_NAMES[i] });
+    for (var i = 0; i < n; i++) out.push({ id: "fake" + i, url: "https://picsum.photos/seed/leverculsec" + i + "/1080/1350", name: FAKE_NAMES[i], created_at: new Date(fakeStart - (12 - i) * 7 * 60000).toISOString() });
     return out;
   }
   // ?demo=30 : midnight in 30 seconds, to rehearse
@@ -166,9 +166,15 @@ body.setup,body.mouse{cursor:auto}
       if (FAKE) j.photos = fakePhotos();
       var ids = {}; j.photos.forEach(function (p) { ids[p.id] = 1; });
       photos = j.photos;
-      j.photos.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; if (!firstLoad) queue.push(p); } });
+      var arrived = false;
+      j.photos.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; if (!firstLoad) { queue.push(p); arrived = true; } } });
       queue = queue.filter(function (p) { return ids[p.id]; });
       firstLoad = false;
+      // a new photo goes up right away (or a few seconds later if a polaroid has just changed)
+      if (arrived && slotCur[0] !== undefined && slotCur[1] !== undefined) {
+        clearTimeout(soonTimer);
+        soonTimer = setTimeout(function () { rotate(); restartRotation(); }, Math.max(0, 4000 - (Date.now() - lastRot)));
+      }
       [0, 1].forEach(function (k) {
         var c = slotCur[k];
         if (c === undefined || (c && !ids[c.id]) || (c === null && photos.length > (slotCur[1 - k] ? 1 : 0))) fill(k);
@@ -179,10 +185,19 @@ body.setup,body.mouse{cursor:auto}
     });
   }
   function shownIds() { var o = {}; slotCur.forEach(function (c) { if (c) o[c.id] = 1; }); return o; }
+  // background loop: from the first photo to the last, then again, skipping the one already on screen.
+  // A new photo is not part of the turn it takes: the loop goes on where it was.
+  var loopId = null;
   function pick(k) {
     var on = shownIds();
     while (queue.length) { var q = queue.shift(); if (!on[q.id]) return { p: q, fresh: true }; }
-    for (var n = 0; n < photos.length; n++) { idx = (idx + 1) % photos.length; if (!on[photos[idx].id]) return { p: photos[idx], fresh: false }; }
+    if (!photos.length) return null;
+    var at = -1;
+    for (var x = 0; x < photos.length; x++) if (photos[x].id === loopId) at = x;
+    for (var n = 1; n <= photos.length; n++) {
+      var c = photos[(at + n) % photos.length];
+      if (!on[c.id]) { loopId = c.id; return { p: c, fresh: false }; }
+    }
     return null;
   }
   function fill(k) {
@@ -208,7 +223,7 @@ body.setup,body.mouse{cursor:auto}
   function showIn(k, p, img, fresh) {
     slotCur[k] = p;
     var card = document.createElement("div"); card.className = "card"; card.appendChild(img);
-    var cap = document.createElement("p"); cap.textContent = p.name ? "par " + p.name : "Nouvel An au Spring Break"; card.appendChild(cap);
+    var cap = document.createElement("p"); cap.textContent = caption(p.created_at); card.appendChild(cap);
     if (fresh) { var n = document.createElement("span"); n.className = "new"; n.textContent = "Nouvelle photo"; card.appendChild(n); }
     swapCard(k, card);
   }
@@ -216,10 +231,18 @@ body.setup,body.mouse{cursor:auto}
     if (slotCur[k] === null) return;
     slotCur[k] = null;
     var card = document.createElement("div"); card.className = "card";
-    card.innerHTML = '<div class="ph"><b>Ta photo ici</b>Scanne le QR code et prends la photo</div><p>Nouvel An au Spring Break</p>';
+    card.innerHTML = '<div class="ph"><b>Ta photo ici</b>Scanne le QR code et prends la photo</div><p>' + caption() + '</p>';
     swapCard(k, card);
   }
-  function rotate() { fill(side); side = 1 - side; }
+  var lastRot = 0, soonTimer = null;
+  function rotate() { lastRot = Date.now(); fill(side); side = 1 - side; }
+  var rotTimer = null;
+  function restartRotation() { clearInterval(rotTimer); rotTimer = setInterval(rotate, 8000); }
+  // under each polaroid: New Year 27' | the time the photo was taken
+  function caption(at) {
+    var t = at ? new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }) : "";
+    return "New Year 27'" + (t ? " | " + t : "");
+  }
 
   // ══ Spotify (PKCE, nothing secret: the token stays on this computer) ══
   var sp = load(SP, true), track = null, progress = { ms: 0, at: 0, playing: false, dur: 1 };
@@ -439,7 +462,7 @@ body.setup,body.mouse{cursor:auto}
     // the mouse shows up when it moves, then hides again after 3 s
     var mt; document.addEventListener("mousemove", function () { document.body.classList.add("mouse"); clearTimeout(mt); mt = setTimeout(function () { document.body.classList.remove("mouse"); }, 3000); });
     tick(); setInterval(tick, 250);
-    pollPhotos(); setInterval(pollPhotos, 6000); setInterval(rotate, 8000);
+    pollPhotos(); setInterval(pollPhotos, 6000); restartRotation();
     renderMusic(); pollSpotify(); setInterval(pollSpotify, 3000);
     setInterval(function () { if (sp) showStale(); }, 1000); requestAnimationFrame(frame);
   }
