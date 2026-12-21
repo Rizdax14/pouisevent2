@@ -112,13 +112,14 @@
     for (i = 0; i < 183; i++) { j = Math.min(27, Math.sqrt(Math.max(0, i - 2) / 180) * 28); b[i] += Math.round(((m.e[Math.floor(j)] || 0) - b[i]) * k); }
     this.bytes = b; this.hitRaw = 0;
   };
-  Ear.prototype.on = function () { return this.linked() || !!(this.ctx && this.ctx.state === "running" && this.fast); };
+  Ear.prototype.on = function () { return this.linked() || this.local(); };
+  Ear.prototype.local = function () { return !!(this.ctx && this.ctx.state === "running" && this.fast); };
   Ear.prototype.newSong = function () { var T = this.near; T.good = 0; T.locked = false; T.first = T.head; T.acc = [0, 0, 0, 0]; };
   Ear.prototype.stop = function () { this.fast = null; this.kind = ""; };
   Ear.prototype.step = function (t, dt) {
     if (this.linked(t)) return this.stepLink(t, dt);
     if (this.isLink) { this.isLink = false; this.tempo = this.near; this.wave = this.nearWave || null; this.bytes = this.nearBytes || new Uint8Array(512); }   // the other PC is gone: back to our own ears
-    if (!this.on()) return;
+    if (!this.local()) return;
     var f = this.f, hz = this.hz, i, p = this.prev; this.fast.getFloatFrequencyData(f); this.fast.getFloatTimeDomainData(this.wave); this.soft.getByteFrequencyData(this.bytes);
     var rms = 0; for (i = 0; i < 1024; i++) rms += this.wave[i] * this.wave[i]; rms = Math.sqrt(rms / 1024);
     // attacks = rise of the loudness of each frequency, compared with the loudest thing heard lately in its band:
