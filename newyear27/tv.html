@@ -331,7 +331,7 @@ body.setup{cursor:auto}
     } else if (q.get("error")) { $("m").textContent = "Connexion Spotify annulée."; store(CID, null); history.replaceState(null, "", REDIRECT); }
     $("cid").value = load(CID) || DEFAULT_CID;
     var saved = load(KEY);
-    if (saved && !$("m").textContent) start(saved, load(CID)); else if (saved) $("k").value = saved;
+    if (saved && !$("m").textContent) start(saved, load(CID) || DEFAULT_CID); else if (saved) $("k").value = saved;
   })();
   $("f").onsubmit = function (e) { e.preventDefault(); start($("k").value.trim(), $("cid").value.trim()); };
 })();
