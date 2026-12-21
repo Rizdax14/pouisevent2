@@ -125,11 +125,13 @@ body.setup,body.mouse{cursor:auto}
 .beams i{transition:opacity 2s}
 body[data-scene=rays] .beams i{opacity:.42}
 /* colour and style of the sung line change with each song */
-:root{--ink:var(--sun)}
+:root{--ink:var(--sun);--l1:color-mix(in srgb,var(--c1) 50%,#fff);--l2:color-mix(in srgb,var(--c2) 50%,#fff);--l3:color-mix(in srgb,var(--c3) 50%,#fff)}
+/* the sung line keeps the hue of the cover but is always light, even when the cover is black or dark red */
+@supports (color:oklch(from red l c h)){:root{--l1:oklch(from var(--c1) max(l,.84) c h);--l2:oklch(from var(--c2) max(l,.84) c h);--l3:oklch(from var(--c3) max(l,.84) c h)}}
 body[data-ink=white]{--ink:#fff}
-body[data-ink=c1]{--ink:color-mix(in srgb,var(--c1) 65%,#fff)}
-body[data-ink=c2]{--ink:color-mix(in srgb,var(--c2) 65%,#fff)}
-body[data-ink=grad] .lyr-track p.on{background:linear-gradient(90deg,var(--c1),var(--c3),var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 1.2vh color-mix(in srgb,var(--c1) 70%,transparent))}
+body[data-ink=c1]{--ink:var(--l1)}
+body[data-ink=c2]{--ink:var(--l2)}
+body[data-ink=grad] .lyr-track p.on{background:linear-gradient(90deg,var(--l1),var(--l3),var(--l2));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 1.2vh color-mix(in srgb,var(--c1) 70%,transparent))}
 body[data-type=italic] .lyr-track p{font-style:italic}
 body[data-type=caps] .lyr-track p{text-transform:uppercase;letter-spacing:.03em;font-size:6vh}
 body[data-type=caps] .lyr-track p.long{font-size:4.8vh}
