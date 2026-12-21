@@ -202,12 +202,14 @@ body.setup{cursor:auto}
   }
   function cover(t, big) { var im = t.album && t.album.images || []; return (big ? im[0] : im[im.length - 1] || im[0] || {}).url || ""; }
   function artists(t) { return (t.artists || []).map(function (a) { return a.name; }).join(", "); }
-  var lastQueueAt = 0, queueHtml = "", spStatus = "";
+  var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null;
   async function pollSpotify() {
     if (!sp) return;
     try {
-      var now = await spGet("/me/player/currently-playing");
-      var t = now && now.item && now.currently_playing_type === "track" ? now.item : null;
+      var now = await spGet("/me/player/currently-playing?additional_types=track");
+      // some players answer "nothing" here while /me/player knows the song: ask it too
+      if (!now || !now.item) now = await spGet("/me/player?additional_types=track");
+      var t = now && now.item && now.item.type !== "episode" && now.currently_playing_type !== "ad" ? now.item : null;
       if (t) progress = { ms: now.progress_ms, at: Date.now(), playing: now.is_playing, dur: t.duration_ms };
       else progress.playing = false;
       var changed = (t && t.id) !== (track && track.id);
@@ -219,8 +221,18 @@ body.setup{cursor:auto}
         queueHtml = list.map(function (x) { return '<li><img src="' + esc(cover(x)) + '" alt=""><div><b>' + esc(x.name) + "</b><span>" + esc(artists(x)) + "</span></div></li>"; }).join("");
       }
       if (changed) { renderMusic(); loadLyrics(t); } else { var q2 = document.querySelector(".queue"); if (q2 && q2.innerHTML !== queueHtml) q2.innerHTML = queueHtml; }
-    spStatus = t ? "" : "Rien ne joue sur ce compte Spotify. Lance un son sur l'ordi de la musique (et coupe la « session privée » si elle est activée).";
-      if (!t) renderMusic();
+      if (!t) {
+        if (Date.now() - diagAt > 20000) {   // tell which account and which devices Spotify sees
+          diagAt = Date.now();
+          if (!me) me = await spGet("/me");
+          var dv = await spGet("/me/player/devices");
+          var names = (dv && dv.devices || []).map(function (d) { return d.name + (d.is_active ? " (actif)" : ""); });
+          spStatus = "Spotify ne voit rien jouer sur le compte « " + ((me && (me.display_name || me.id)) || "?") + " ». " +
+            (names.length ? "Appareils vus : " + names.join(", ") + "." : "Aucun appareil Spotify vu sur ce compte.") +
+            (now && now.currently_playing_type ? " (type : " + now.currently_playing_type + ")" : "");
+        }
+        renderMusic();
+      } else spStatus = "";
     } catch (e) { console.warn(e); spStatus = "Spotify : " + e.message; track = null; renderMusic(); renderLyrics(-2); }
   }
   function renderMusic() {
