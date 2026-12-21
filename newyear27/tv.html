@@ -8,7 +8,7 @@
 <style>
 html,body{height:100%;overflow:hidden;touch-action:auto}
 body{background:var(--night);cursor:none}
-body.setup{cursor:auto}
+body.setup,body.mouse{cursor:auto}
 /* layout of the sketch: photo | playlist / lyrics | countdown */
 .wall{position:fixed;inset:0;display:grid;grid-template-columns:64fr 36fr;grid-template-rows:58fr 42fr;gap:1.4vh;padding:1.4vh;
   background:radial-gradient(circle,transparent 1px,rgba(0,0,0,.25) 1.8px) 0 0/5px 5px,radial-gradient(ellipse at 30% 40%,#3a3b2b,var(--night) 70%)}
@@ -231,7 +231,7 @@ body.setup{cursor:auto}
       if (changed || Date.now() - lastQueueAt > 15000) {
         lastQueueAt = Date.now();
         var qd = t ? await spGet("/me/player/queue") : null;
-        var list = (qd && qd.queue || []).filter(function (x) { return x && x.type === "track"; }).slice(0, 3);
+        var list = (qd && qd.queue || []).filter(function (x, k) { return x && x.type === "track" && !(k === 0 && t && x.id === t.id); }).slice(0, 3);
         queueHtml = list.map(function (x) { return '<li><img src="' + esc(cover(x)) + '" alt=""><div><b>' + esc(x.name) + "</b><span>" + esc(artists(x)) + "</span></div></li>"; }).join("");
       }
       if (changed) { renderMusic(); loadLyrics(t); } else { var q2 = document.querySelector(".queue"); if (q2 && q2.innerHTML !== queueHtml) q2.innerHTML = queueHtml; }
@@ -338,6 +338,8 @@ body.setup{cursor:auto}
     if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {});
     document.addEventListener("visibilitychange", function () { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); });
     document.addEventListener("dblclick", function () { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}); });
+    // the mouse shows up when it moves, then hides again after 3 s
+    var mt; document.addEventListener("mousemove", function () { document.body.classList.add("mouse"); clearTimeout(mt); mt = setTimeout(function () { document.body.classList.remove("mouse"); }, 3000); });
     tick(); setInterval(tick, 250);
     pollPhotos(); setInterval(pollPhotos, 6000); setInterval(function () { if (photos.length) nextPhoto(); }, 8000);
     renderMusic(); pollSpotify(); setInterval(pollSpotify, 2500); requestAnimationFrame(frame);
