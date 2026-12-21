@@ -112,7 +112,9 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
     track = stream.getVideoTracks()[0];
     caps = track.getCapabilities ? track.getCapabilities() : {};
     if (caps.zoom && caps.zoom.max > caps.zoom.min) { hwZoom = true; zMin = caps.zoom.min; zMax = Math.min(caps.zoom.max, 8); zoom = Math.max(zMin, 1); }
-    $("flash").hidden = !caps.torch; $("flash-gap").hidden = !!caps.torch;   // the flash can only be driven where the phone allows it
+    // the flash: Android says so in the capabilities; iPhone (Safari 17.4 and later) drives it without always saying so
+    var canFlash = !!caps.torch || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    $("flash").hidden = !canFlash; $("flash-gap").hidden = canFlash;
     $("v").srcObject = stream; $("v").play().catch(function () {});
     setZoom(zoom, true);
     show("camera");
