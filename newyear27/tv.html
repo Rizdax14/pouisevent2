@@ -120,7 +120,7 @@ body.setup,body.mouse{cursor:auto}
 .toast.on{opacity:1}
 
 /* light show: each song gets its own scene (lasers, spots, disco ball...) */
-#fx{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}
+#fx{position:absolute;inset:0;z-index:0;opacity:.72;width:100%;height:100%;pointer-events:none}
 #fw{position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
 .beams i{transition:opacity 2s}
 body[data-scene=rays] .beams i{opacity:.42}
@@ -199,7 +199,8 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 </div>
 <button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
-<script src="/newyear27/show.js?v=2"></script>
+<script src="/newyear27/show.js?v=3"></script>
+<script src="/newyear27/link.js?v=1"></script>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
@@ -602,8 +603,25 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     { src: "/newyear27/fond5.mp4", len: 3.2083, hot: 1, acc: [0.167, 0.625, 1, 1.417, 1.833, 2.25, 2.625, 3] }   // bounces
   ];
   var dj = new NYShow.Dj([$("bgv0"), $("bgv1")], CLIPS), show = new NYShow.Show({ canvas: $("fx"), dj: dj }), cols = show.cols, boost = 0, fxN = 0;
+  // ══ The music plays on another PC: its page son.html sends the beat, we follow it (link.js) ══
+  var link = null, pings = [], clockOff = null, me8 = Math.random().toString(36).slice(2, 10);
+  function startLink() {
+    if (link || !window.NYLink || !window.WebSocket || !(window.crypto && crypto.subtle)) return;
+    link = new NYLink(key, function (ev, d) {
+      var now = performance.now();
+      if (ev === "pong" && d.id === me8) {   // difference between the two clocks: the quickest round trips tell it best
+        pings.push({ rtt: now - d.a, off: (now + d.a) / 2 - d.b, pc: d.pc, at: now }); pings = pings.filter(function (x) { return x.pc === d.pc && now - x.at < 90000; });
+        var s = pings.slice().sort(function (x, y) { return x.rtt - y.rtt; }).slice(0, 3); clockOff = { pc: d.pc, off: s.reduce(function (t, x) { return t + x.off; }, 0) / s.length };
+      } else if (ev === "beat") {
+        if (!clockOff || clockOff.pc !== d.pc) { ping(); return; }
+        show.ear.remote(d, clockOff.off + (d.late || 0), now);
+      }
+    }, function (up) { if (up) for (var i = 0; i < 6; i++) setTimeout(ping, i * 300); });
+    setInterval(ping, 5000);
+  }
+  function ping() { if (link) link.send("ping", { id: me8, a: performance.now() }); }
   function newScene(id) {
-    var h = NYShow.hash(String(id || Math.random())), b = document.body.dataset; show.song(id || "none");
+    var h = NYShow.hash(String(id || Math.random())), b = document.body.dataset; show.song(id || "none"); if (link) link.send("song", {});
     var ink = ["sun", "white", "c1", "grad", "c2", "sun"][(h >>> 4) % 6]; if (ink === b.ink) ink = ink === "sun" ? "white" : "sun"; b.ink = ink;
     b.type = ["bold", "italic", "caps", "bold"][(h >>> 8) % 4];
   }
@@ -748,9 +766,9 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
   $("hear").onclick = startSystem;
   // the button stays 25 s, then hides (never over the party); moving the mouse brings it back
   function hearing() {
-    var ear = show.ear, ok = ear.kind === "system" && ear.on() && !(ear.silent > 8000 && progress.playing), b = $("hear"), bpm = show.bpm();
+    var ear = show.ear, ok = ear.linked() || ear.kind === "system" && ear.on() && !(ear.silent > 8000 && progress.playing), b = $("hear"), bpm = show.bpm();
     if (!hearUntil) hearUntil = Date.now() + 25000;
-    var html = ear.kind === "system" ? "Je n'entends plus la musique<small>Clique pour redonner le son de l'ordi</small>" : "Caler l'écran sur la musique<small>Clique, choisis « Écran entier » et coche l'audio du système</small>";
+    var html = ear.kind === "system" ? "Je n'entends plus la musique<small>Clique pour redonner le son de l'ordi</small>" : "Caler l'écran sur la musique<small>Sur le PC qui joue Spotify, ouvre leverculsec.com/son<br>(si c'est ce PC-ci, clique)</small>";
     if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
     b.hidden = ok || Math.abs(MIDNIGHT - Date.now()) < 120000 || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !(Date.now() < hearUntil || document.body.classList.contains("mouse"));
     $("bpm").textContent = bpm ? "· " + bpm + " BPM" : "";
@@ -768,15 +786,14 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     show.frame(t, progress.playing);
     var ear = show.ear, on = ear.on() && ear.silent < 1500, hit = show.hit, i;
     for (i = 0; i < eqBars.length; i++) eqBars[i].style.transform = "scaleY(" + (on ? Math.max(0.04, Math.pow(ear.bytes[2 + Math.round(Math.pow(i / eqBars.length, 2) * 180)] / 255, 1.5)) : 0.06 + 0.25 * hit).toFixed(3) + ")";
-    // the whole room moves with the beat: the picture punches, the polaroids swing left and right, the lyrics and the clock pump
-    var swing = Math.cos(Math.PI * show.b) * (show.sync ? 1 : 0), root = document.documentElement.style;
-    glowV += (hit - glowV) * 0.5;
-    $("vids").style.transform = "scale(" + (1 + hit * 0.022).toFixed(4) + ")";
-    $("slot0").style.transform = "rotate(" + (swing * 0.9).toFixed(3) + "deg) scale(" + (1 + hit * 0.014).toFixed(4) + ")";
-    $("slot1").style.transform = "rotate(" + (-swing * 0.9).toFixed(3) + "deg) scale(" + (1 + hit * 0.014).toFixed(4) + ")";
-    var lv = document.querySelector(".lyr-view"); if (lv) lv.style.transform = "scale(" + (1 + hit * 0.018).toFixed(4) + ")";
-    $("flash").style.opacity = (hit * (show.n % 4 === 0 ? 0.5 : 0.28)).toFixed(3);
-    root.setProperty("--glow", Math.min(1, glowV * 0.9).toFixed(3)); root.setProperty("--pump", (1 + hit * 0.05).toFixed(4));
+    // calm: nothing zooms on the beat. The polaroids sway slowly (8 beats), the light of the panels swells once per bar
+    var swing = Math.cos(Math.PI * show.b / 4) * (show.sync ? 1 : 0), drop = Math.exp(-Math.max(0, t - show.big) / 500), root = document.documentElement.style;
+    glowV += (hit - glowV) * 0.12;
+    $("vids").style.transform = "scale(" + (1 + drop * 0.03).toFixed(4) + ")";
+    $("slot0").style.transform = "rotate(" + (swing * 0.6).toFixed(3) + "deg)";
+    $("slot1").style.transform = "rotate(" + (-swing * 0.6).toFixed(3) + "deg)";
+    $("flash").style.opacity = (drop * 0.4).toFixed(3);
+    root.setProperty("--glow", Math.min(1, glowV * 0.7).toFixed(3)); root.setProperty("--pump", (1 + drop * 0.05).toFixed(4));
     drawFw(t);
   }
 
@@ -791,7 +808,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     pollPhotos(); setInterval(pollPhotos, 6000); restartRotation();
     renderMusic(); pollSpotify(); setInterval(pollSpotify, 3000);
     setInterval(function () { if (sp) showStale(); }, 1000); requestAnimationFrame(frame);
-    newScene("start"); buildEq(); dj.start(); if (load(MIC) !== "0") { startMic(); setInterval(hearing, 500); } requestAnimationFrame(ambiance);
+    startLink(); newScene("start"); buildEq(); dj.start(); if (load(MIC) !== "0") { startMic(); setInterval(hearing, 500); } requestAnimationFrame(ambiance);
   }
   async function start(k, cid) {
     key = k; $("m").textContent = "";

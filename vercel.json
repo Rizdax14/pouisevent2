@@ -2,6 +2,10 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/son",
+      "destination": "/newyear27/son.html"
+    },
+    {
       "source": "/NewYear27",
       "destination": "/newyear27/index.html"
     },

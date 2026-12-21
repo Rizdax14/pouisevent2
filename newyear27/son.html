@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Son du Nouvel An</title>
+<link rel="stylesheet" href="/newyear27/style.css?v=3">
+<style>html{touch-action:auto}body{padding:32px 16px 60px}main{display:block;max-width:560px;margin:auto}h1{font-size:30px}[hidden]{display:none!important}
+ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 0}
+.st{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid rgba(251,238,221,.2);font-size:18px}.st i{flex:none;width:14px;height:14px;border-radius:50%;background:#8b8674}.st.ok i{background:#6fd08c}.st.ko i{background:#ff7a6b}
+.keep{margin-top:18px;font-size:17px;line-height:1.5}
+.fine{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px;font-size:16px}.fine span{flex:1 1 100%}.fine button{min-height:44px;padding:0 16px;border:1px solid rgba(251,238,221,.4);border-radius:8px;background:none;color:var(--cream);font:700 15px "Libre Bodoni",serif;cursor:pointer}</style>
+</head>
+<body>
+<main>
+  <h1>Le son de la soirée</h1>
+  <p class="lead">À ouvrir sur le PC qui joue Spotify. L'écran du bar suivra la musique.</p>
+  <form id="f"><label>Clé admin<input id="k" type="password" autocomplete="current-password" required></label><button class="btn">Continuer</button></form>
+  <p id="m" class="error" role="alert"></p>
+  <section id="go" hidden>
+    <ol><li>Clique sur le bouton.</li><li>Clique sur l'image de ton écran.</li><li>Active « Partager avec l'audio du système », puis « Partager ».</li></ol>
+    <button class="btn" id="b" type="button">Envoyer le son à l'écran</button>
+  </section>
+  <section id="live" hidden>
+    <div class="st" id="s1"><i></i><span></span></div>
+    <div class="st" id="s2"><i></i><span></span></div>
+    <p class="keep"><b>Laisse cette page ouverte.</b> Tu peux la réduire et utiliser Spotify normalement. En bas de l'écran, ne clique pas sur « Arrêter le partage ». Seul le rythme est envoyé, ni le son ni l'image.</p>
+    <div class="fine"><span>Les mouvements ne tombent pas pile sur la musique ? <b id="late"></b></span><button type="button" data-d="-20">Ils arrivent trop tard</button><button type="button" data-d="20">Ils arrivent trop tôt</button></div>
+  </section>
+</main>
+<script src="/newyear27/show.js?v=3"></script>
+<script src="/newyear27/link.js?v=1"></script>
+<script>
+(function () {
+  var STORE = "bl_admin_key", LATE = "ny_late", $ = function (i) { return document.getElementById(i); };
+  var ear = new NYShow.Ear(), link = null, ctx = null, seenTv = -1e9, sentAt = 0, last = 0, lastN = 0, running = false, pc = Math.random().toString(36).slice(2, 10), late = 0;
+  try { late = Number(localStorage.getItem(LATE)) || 0; } catch (e) {}
+  function st(id, ok, text) { $(id).className = "st " + (ok === null ? "" : ok ? "ok" : "ko"); $(id).lastElementChild.textContent = text; }
+  function showLate() { $("late").textContent = late ? "(réglage : " + (late > 0 ? "+" : "") + late + " ms)" : ""; }
+  document.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { late = Math.max(-400, Math.min(400, late + Number(b.dataset.d))); try { localStorage.setItem(LATE, late); } catch (e) {} showLate(); }; });
+  // called about 90 times per second by the audio engine: unlike a normal timer it never slows down when this page is hidden behind Spotify
+  function step() {
+    var t = performance.now(), dt = t - last; if (dt < 6) return; last = t; dt = Math.min(dt, 100);
+    ear.step(t, dt);
+    var T = ear.tempo, n = Math.floor(T.raw(t)); if (T.locked && n !== lastN) { lastN = n; T.weigh(n, ear.hitRaw + 0.2); }
+    if (t - sentAt > 200) { sentAt = t; var m = ear.pack(t); m.pc = pc; m.late = late; link.send("beat", m); }
+  }
+  function status() {
+    if (!running) return;
+    var T = ear.tempo, quiet = ear.silent > 3000;
+    st("s1", quiet ? false : T.locked ? true : null, quiet ? "Je n'entends rien. Lance Spotify sur ce PC." : T.locked ? "J'entends la musique : " + Math.round(60000 / T.period) + " BPM" : "J'écoute la musique…");
+    var tv = performance.now() - seenTv < 12000; st("s2", !link.up ? false : tv ? true : null, !link.up ? "Pas d'internet, je réessaie…" : tv ? "L'écran du bar reçoit le rythme" : "J'attends l'écran du bar (ouvre tv.html là-bas)");
+  }
+  async function listen() {
+    $("m").textContent = "";
+    try {
+      if (!ctx) ctx = new AudioContext({ latencyHint: "interactive" }); ctx.resume();
+      var s = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "monitor", frameRate: 1, width: 320, height: 180 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: "include", monitorTypeSurfaces: "include" });
+      if (!s.getAudioTracks().length) { s.getTracks().forEach(function (t) { t.stop(); }); $("m").textContent = "Il manque le son. Recommence et active « Partager avec l'audio du système »."; return; }
+      if (!ctx.ny) {
+        var src = "registerProcessor('tic',class extends AudioWorkletProcessor{process(){if(++this.n%4===0)this.port.postMessage(0);return true}constructor(){super();this.n=0}})";
+        await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        ctx.ny = new AudioWorkletNode(ctx, "tic"); ctx.ny.port.onmessage = function () { if (running) step(); }; ctx.ny.connect(ctx.destination);   // it outputs silence
+      }
+      ear.listen(ctx, s, "system"); running = true; $("go").hidden = true; $("live").hidden = false; showLate(); status();
+      s.getAudioTracks()[0].onended = function () { running = false; $("live").hidden = true; $("go").hidden = false; $("m").textContent = "Le partage s'est arrêté. Reclique sur le bouton."; };
+    } catch (e) { $("m").textContent = e.name === "NotAllowedError" ? "Partage annulé. Reclique sur le bouton." : "Ça ne marche pas ici (" + e.message + "). Utilise Chrome ou Edge sur un PC Windows."; }
+  }
+  $("b").onclick = listen;
+  addEventListener("beforeunload", function (e) { if (running) e.preventDefault(); });   // avoids closing it by mistake during the party
+  function start(k) {
+    fetch("/api/newyear/photos", { headers: { "x-insta-admin-key": k }, cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status === 401 ? "Clé incorrecte." : "Pas de connexion. Réessaie.");
+      try { localStorage.setItem(STORE, k); } catch (e) {}
+      $("f").hidden = true; $("go").hidden = false; $("m").textContent = "";
+      link = new NYLink(k, function (ev, d) {
+        if (ev === "ping") { seenTv = performance.now(); if (running) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
+        else if (ev === "song") ear.newSong();
+      });
+      setInterval(status, 500);
+    }).catch(function (e) { $("m").textContent = e.message; });
+  }
+  $("f").onsubmit = function (e) { e.preventDefault(); start($("k").value.trim()); };
+  var saved = null; try { saved = localStorage.getItem(STORE); } catch (e) {}
+  if (saved) { $("k").value = saved; start(saved); }
+  if (new URLSearchParams(location.search).has("test")) window.nySon = { ear: ear };
+})();
+</script>
+</body>
+</html>
