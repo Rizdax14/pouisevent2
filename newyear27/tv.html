@@ -19,7 +19,8 @@ body.setup,body.mouse{cursor:auto}
 .bg{position:fixed;inset:0;overflow:hidden;background:#0d0d09}
 .bg-img,.bg-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:32% 16%;filter:saturate(1.2) brightness(var(--bgb))}
 .bg-img{background:url(/newyear27/fond16.webp) 32% 16%/cover}
-.bg-vid{opacity:0;transition:opacity 1.2s}.bg-vid.on{opacity:1}
+.vids{position:absolute;inset:0;transform-origin:32% 20%;will-change:transform}
+.bg-vid{opacity:0}.bg-vid.on{opacity:1}
 /* full recolour of the background from the album cover: hue+saturation from the palette (keeps the image's light), then a colour contrast layer */
 .bg-wash{position:absolute;inset:-15%;mix-blend-mode:color;opacity:calc(.82 + var(--glow,0)*.18);
   background:radial-gradient(60% 70% at 20% 25%,var(--c1),transparent 80%),radial-gradient(60% 70% at 80% 75%,var(--c2),transparent 80%),linear-gradient(120deg,var(--c1),var(--c3) 50%,var(--c2));animation:drift 22s ease-in-out infinite}
@@ -162,16 +163,22 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 @keyframes boom{0%{transform:scale(2.6);opacity:0;filter:blur(3vh)}35%{transform:scale(.94);opacity:1;filter:none}100%{transform:scale(1)}}
 .final.shk{animation:shake .5s}
 @keyframes shake{0%,100%{transform:none}20%{transform:translate(-1.4vh,.7vh)}40%{transform:translate(1.1vh,-.9vh)}60%{transform:translate(-.7vh,.5vh)}80%{transform:translate(.4vh,-.3vh)}}
+#bpm{margin-left:1.2vh;font-style:normal;font-size:1.7vh;letter-spacing:.06em;opacity:.8}
+/* asks once for the sound of the computer; hidden as soon as the screen hears the music */
+.hear{position:fixed;left:50%;bottom:3vh;z-index:7;transform:translateX(-50%);padding:1.6vh 3vh;border:0;border-radius:6vh;background:var(--sun);color:var(--night);font:700 2.6vh/1.2 "Libre Bodoni",serif;cursor:pointer;box-shadow:0 1vh 4vh rgba(0,0,0,.6)}
+.hear small{display:block;margin-top:.4vh;font-weight:400;font-size:1.8vh}
+.hear[hidden]{display:none}
+.slot,.lyr-view,.logo{will-change:transform}
 </style>
 </head>
 <body class="setup">
-<div class="bg" aria-hidden="true"><div class="bg-img"></div><video class="bg-vid" id="bgv" src="/newyear27/fond.mp4" autoplay muted loop playsinline preload="auto" oncanplay="this.classList.add('on');this.play().catch(()=>{})"></video><div class="bg-wash"></div><div class="bg-tone"></div><div class="beams"><i></i><i></i><i></i></div><div class="bg-flash" id="flash"></div><div class="bg-grain"></div></div>
-<div class="wall"><canvas id="fx" width="960" height="540"></canvas>
+<div class="bg" aria-hidden="true"><div class="bg-img"></div><div class="vids" id="vids"><video class="bg-vid" id="bgv0" muted loop playsinline preload="auto"></video><video class="bg-vid" id="bgv1" muted loop playsinline preload="auto"></video></div><div class="bg-wash"></div><div class="bg-tone"></div><div class="beams"><i></i><i></i><i></i></div><div class="bg-flash" id="flash"></div><div class="bg-grain"></div></div>
+<div class="wall"><canvas id="fx" width="1120" height="630"></canvas>
   <section class="cell tv-photo" id="stage"><div class="sparks" id="sparks"></div>
     <div class="slot" id="slot0"></div>
     <div class="mid"><div class="qr"><div id="qr"></div><b>Prends ta photo</b>Elle s'affiche ici</div></div>
     <div class="slot" id="slot1"></div></section>
-  <section class="cell music" id="music"><span class="label">En ce moment</span>
+  <section class="cell music" id="music"><span class="label">En ce moment<span id="bpm"></span></span>
     <div id="music-body" class="connect">Spotify n'est pas connecté.</div></section>
   <section class="cell lyrics" id="lyrics"><span class="label">Karaoké</span><p class="none">Les paroles s'affichent ici.</p></section>
   <section class="cell tv-count"><img class="logo" src="/newyear27/titre.webp" alt="Nouvel An"><div class="clock" id="clock"></div><div class="eq" id="eq"></div></section>
@@ -185,10 +192,12 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     <label>Clé admin<input id="k" type="password" autocomplete="current-password" required></label>
     <label>Client ID de l'appli Spotify<input id="cid" autocomplete="off" spellcheck="false" placeholder="déjà rempli"></label>
     <p class="small">Sans Client ID, l'écran marche sans la musique. Pour le créer : <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com</a>, avec comme Redirect URI <b id="ruri"></b></p>
-    <label class="check"><input id="mic" type="checkbox" checked> Faire bouger l'écran au rythme du son (micro de cet ordi)</label>
+    <label class="check"><input id="mic" type="checkbox" checked> Faire bouger l'écran au rythme de la musique</label>
     <p id="m" class="error" role="alert"></p><button class="btn">Lancer l'écran</button></form>
 </div>
+<button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
+<script src="/newyear27/show.js?v=1"></script>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
@@ -212,7 +221,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
   function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch (e) {} }
   function load(k, json) { try { var v = localStorage.getItem(k); return json ? JSON.parse(v || "null") : v; } catch (e) { return null; } }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(function () { e.classList.remove("on"); }, 1800); }
+  function toast(t, ms) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(function () { e.classList.remove("on"); }, ms || 2500); }
   $("ruri").textContent = REDIRECT;
 
   // ── glitter ──
@@ -580,75 +589,23 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     setTimeout(function () { box.innerHTML = ""; }, 11000);
   }
 
-  // ══ Light show: a scene per song, drawn behind the panels ══
-  var fxg = $("fx").getContext("2d"), FXW = 960, FXH = 540, scene = { kind: "calm", h: 1, t0: 0 }, cols = ["#ff8fb3", "#5fd3cf", "#ffcf6b"], boost = 0, fxN = 0, qrBox = null;
-  var KINDS = ["lasers", "spots", "disco", "scan", "rays", "bokeh", "cross", "calm"];
-  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function hr(h, i) { var x = Math.sin((h % 9973) * 0.37 + i * 12.9898) * 43758.5453; return x - Math.floor(x); }
+  // ══ Light show: everything on the beat (show.js). Each song also gets its own colour and style of lyrics ══
+  // the loops of Santa: "acc" = the moments (in seconds) of his moves, so they can fall on the beat
+  // (measured on the videos: the frames where his head is at the lowest)
+  var CLIPS = [
+    { src: "/newyear27/fond1.mp4", len: 6, acc: [0.333, 0.958, 1.625, 2.25, 2.875, 3.458, 4.083, 4.667, 5.208, 5.75] },
+    { src: "/newyear27/fond2.mp4", len: 6, hot: 1, acc: [0.167, 0.667, 1.167, 1.708, 2.167, 2.667, 3.208, 3.708, 4.208, 4.708, 5.208, 5.667] },   // nods and scratches
+    { src: "/newyear27/fond3.mp4", len: 3.8333, hot: 1, acc: [0.208, 0.667, 1.167, 1.667, 2.125, 2.625, 3.167, 3.667] },   // fist in the air
+    { src: "/newyear27/fond4.mp4", len: 6, acc: [0.333, 0.833, 1.333, 1.833, 2.333, 2.792, 3.167, 3.667, 4.208, 4.75, 5.292, 5.792] },   // sways
+    { src: "/newyear27/fond5.mp4", len: 3.2083, hot: 1, acc: [0.167, 0.625, 1, 1.417, 1.833, 2.25, 2.625, 3] }   // bounces
+  ];
+  var dj = new NYShow.Dj([$("bgv0"), $("bgv1")], CLIPS), show = new NYShow.Show({ canvas: $("fx"), dj: dj }), cols = show.cols, boost = 0, fxN = 0;
   function newScene(id) {
-    var h = hash(String(id || Math.random())), k = KINDS[h % KINDS.length];
-    if (k === scene.kind) k = KINDS[(h + 1) % KINDS.length];
-    scene = { kind: k, h: h, t0: performance.now() };
-    var b = document.body.dataset; b.scene = k;
+    var h = NYShow.hash(String(id || Math.random())), b = document.body.dataset; show.song(id || "none");
     var ink = ["sun", "white", "c1", "grad", "c2", "sun"][(h >>> 4) % 6]; if (ink === b.ink) ink = ink === "sun" ? "white" : "sun"; b.ink = ink;
     b.type = ["bold", "italic", "caps", "bold"][(h >>> 8) % 4];
   }
-  if (q.get("demo")) window.nyScene = function (k, ink, type) { newScene(k); scene.kind = k; var b = document.body.dataset; b.scene = k; if (ink) b.ink = ink; if (type) b.type = type; };
-  function line(g, x, y, x2, y2, col, al) {
-    g.strokeStyle = col; g.globalAlpha = al * 0.25; g.lineWidth = 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
-    g.globalAlpha = al; g.lineWidth = 2; g.stroke(); g.strokeStyle = "#fff"; g.globalAlpha = al * 0.5; g.lineWidth = 0.7; g.stroke();
-  }
-  function drawFx(now) {
-    if (!(fxN++ % 15)) { var cs = getComputedStyle(document.documentElement); cols = ["--c1", "--c2", "--c3"].map(function (v) { return cs.getPropertyValue(v).trim() || "#fff"; }); }
-    var g = fxg, W = FXW, H = FXH, t = (now - scene.t0) / 1000, b = Math.min(1, beat * 1.3 + boost), h = scene.h, k = boost > 0.25 ? "lasers" : scene.kind, fade = Math.min(1, t / 2.5), i, n;
-    boost *= 0.985;
-    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
-    if (k === "lasers" || k === "cross") {   // fans of laser beams that sweep, brighter on each beat
-      n = 6 + h % 6;
-      var org = k === "lasers" ? (h & 1 ? [[W / 2, H + 4]] : [[W * 0.12, H + 4], [W * 0.88, H + 4]]) : [[-4, -4], [W + 4, -4]];
-      org.forEach(function (o, oi) {
-        for (i = 0; i < n; i++) {
-          var base = k === "lasers" ? -Math.PI / 2 : (oi ? Math.PI * 0.75 : Math.PI * 0.25);
-          var a = base + 1.1 * (i / (n - 1) - 0.5) + Math.sin(t * (0.5 + (h % 7) * 0.08) + oi * 2 + i * 0.15) * 0.55;
-          line(g, o[0], o[1], o[0] + Math.cos(a) * W * 1.3, o[1] + Math.sin(a) * W * 1.3, cols[(i + oi) % 3], fade * (0.4 + b * 0.6));
-        }
-      });
-    } else if (k === "spots") {   // big moving spotlights
-      for (i = 0; i < 4; i++) {
-        var x = W * (0.5 + 0.42 * Math.sin(t * (0.25 + i * 0.05) + i * 1.7)), y = H * (0.5 + 0.38 * Math.sin(t * (0.19 + i * 0.04) + i * 2.3)), r = H * (0.32 + 0.06 * Math.sin(t + i));
-        var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, cols[i % 3]); gr.addColorStop(1, "rgba(0,0,0,0)");
-        g.globalAlpha = fade * (0.42 + b * 0.5); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
-      }
-    } else if (k === "disco") {   // reflections of a mirror ball turning above the room
-      var cx = W / 2, cy = -H * 0.15, rot = t * 0.12;
-      for (i = 0; i < 170; i++) {
-        var rr = H * (0.25 + hr(h, i) * 1.25), th = hr(h, i + 300) * Math.PI * 2 + rot * (0.6 + hr(h, i + 600) * 0.5);
-        var px = cx + Math.cos(th) * rr * 1.5, py = cy + Math.abs(Math.sin(th)) * rr;
-        if (px < -5 || px > W + 5 || py > H + 5) continue;
-        g.globalAlpha = fade * (0.55 + b * 0.45) * (0.55 + 0.45 * Math.sin(t * 3 + i)); g.fillStyle = i % 4 ? "#fff" : cols[i % 3];
-        g.beginPath(); g.arc(px, py, 3 + b * 2.5, 0, 7); g.fill();
-      }
-    } else if (k === "scan") {   // laser lines that scan the room up and down
-      for (i = 0; i < 4; i++) {
-        var yy = H * (0.5 + 0.48 * Math.sin(t * (0.45 + i * 0.17) + i * 1.3));
-        line(g, 0, yy, W, yy + Math.sin(t * 0.3 + i) * 40, cols[i % 3], fade * (0.42 + b * 0.58));
-      }
-      for (i = 0; i < 3; i++) { var xx = W * (0.5 + 0.48 * Math.sin(t * (0.3 + i * 0.13) + i * 2)); line(g, xx, 0, xx, H, cols[(i + 1) % 3], fade * (0.3 + b * 0.55)); }
-    } else if (k === "rays") {   // slow light rays from the ceiling
-      for (i = 0; i < 9; i++) {
-        var aa = Math.PI / 2 + Math.sin(t * 0.15 + i * 0.9) * 0.9, w2 = 0.035 + (i % 3) * 0.015;
-        g.globalAlpha = fade * (0.1 + b * 0.18); g.fillStyle = cols[i % 3];
-        g.beginPath(); g.moveTo(W / 2, -10); g.lineTo(W / 2 + Math.cos(aa - w2) * W * 1.5, -10 + Math.sin(aa - w2) * W * 1.5); g.lineTo(W / 2 + Math.cos(aa + w2) * W * 1.5, -10 + Math.sin(aa + w2) * W * 1.5); g.fill();
-      }
-    } else if (k === "bokeh") {   // soft blurred lights floating up
-      for (i = 0; i < 28; i++) {
-        var by = H + 40 - ((t * (10 + hr(h, i) * 22) + hr(h, i + 50) * (H + 80)) % (H + 80)), bx = hr(h, i + 90) * W + Math.sin(t * 0.5 + i) * 14, br = 6 + hr(h, i + 140) * 22;
-        var g2 = g.createRadialGradient(bx, by, 0, bx, by, br); g2.addColorStop(0, cols[i % 3]); g2.addColorStop(0.7, cols[i % 3]); g2.addColorStop(1, "rgba(0,0,0,0)");
-        g.globalAlpha = fade * (0.2 + b * 0.3); g.fillStyle = g2; g.fillRect(bx - br, by - br, 2 * br, 2 * br);
-      }
-    }
-    g.globalAlpha = 1;
-  }
+  if (q.get("demo")) window.nyShow = show;
 
   // ══ Fireworks (announcements, last seconds, midnight) ══
   var fw = $("fw"), fwg = fw.getContext("2d"), parts = [], rings = [];
@@ -691,7 +648,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 
   // ══ Start ══
   // ══ Ambiance: colours from the album cover, pulses from the sound in the room ══
-  var MIC = "ny_mic", audioCtx = null, beat = 0, glowV = 0, eqBars = [], analyser = null, freq = null, avgBass = 0, lastBeat = 0;
+  var MIC = "ny_mic", audioCtx = null, glowV = 0, eqBars = [];
   function setColors(cols) { var r = document.documentElement.style; r.setProperty("--c1", cols[0]); r.setProperty("--c2", cols[1]); r.setProperty("--c3", cols[2]); }
   // the colours of the cover: the accent that pops most (a red, a blue…, skin tones count less),
   // then the 2 colours that take the most space, blacks and greys included, so a dark cover gives a dark room
@@ -759,40 +716,61 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     };
     img.src = url;
   }
-  // the microphone of this computer listens to the room: a strong bass hit makes the screen pulse
+  // The sound: best is the sound of this computer itself (what Spotify plays, without the noise of the bar).
+  // Chrome only gives it after a click and a choice in its window; the microphone is the plan B.
+  var hearUntil = 0;
+  function context() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+      ["click", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, function () { if (audioCtx.state !== "running") audioCtx.resume(); }); });
+    }
+    if (audioCtx.state !== "running") audioCtx.resume().catch(function () {});
+    return audioCtx;
+  }
   async function startMic() {
     try {
       var st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      var ac = new (window.AudioContext || window.webkitAudioContext)();
-      var src = ac.createMediaStreamSource(st); analyser = ac.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.6;
-      src.connect(analyser); freq = new Uint8Array(analyser.frequencyBinCount);
-      audioCtx = ac;
-      ["click", "dblclick", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, function () { if (ac.state !== "running") ac.resume(); }); });
-      if (ac.state !== "running") toast("Clique une fois sur l'écran pour que l'écran suive le son");
-    } catch (e) { analyser = null; toast("Micro refusé : l'écran bouge quand même, sans suivre le son"); }
+      if (show.ear.kind === "system") { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+      show.ear.listen(context(), st, "mic");
+    } catch (e) {}
+  }
+  async function startSystem() {
+    var ac = context();
+    try {
+      var st = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "monitor", frameRate: 1, width: 320, height: 180 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: "include", monitorTypeSurfaces: "include" });
+      if (!st.getAudioTracks().length) { st.getTracks().forEach(function (t) { t.stop(); }); toast("Il manque le son : recommence et coche « Partager aussi l'audio du système »", 7000); return; }
+      show.ear.listen(ac, st, "system"); toast("C'est bon, l'écran entend la musique");
+      st.getAudioTracks()[0].onended = function () { show.ear.stop(); hearUntil = 0; startMic(); };
+    } catch (e) { if (e.name !== "NotAllowedError") toast("Le son de l'ordi n'est pas disponible ici : " + e.message, 6000); }
+  }
+  $("hear").onclick = startSystem;
+  // the button stays 25 s, then hides (never over the party); moving the mouse brings it back
+  function hearing() {
+    var ear = show.ear, ok = ear.kind === "system" && ear.on() && !(ear.silent > 8000 && progress.playing), b = $("hear"), bpm = show.bpm();
+    if (!hearUntil) hearUntil = Date.now() + 25000;
+    var html = ear.kind === "system" ? "Je n'entends plus la musique<small>Clique pour redonner le son de l'ordi</small>" : "Caler l'écran sur la musique<small>Clique, choisis « Écran entier » et coche l'audio du système</small>";
+    if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
+    b.hidden = ok || Math.abs(MIDNIGHT - Date.now()) < 120000 || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !(Date.now() < hearUntil || document.body.classList.contains("mouse"));
+    $("bpm").textContent = bpm ? "· " + bpm + " BPM" : "";
   }
   function buildEq() { var h = ""; for (var i = 0; i < 28; i++) h += "<i></i>"; $("eq").innerHTML = h; eqBars = Array.prototype.slice.call($("eq").children); }
-  function pulse(v) { beat = Math.max(beat, v); }
+  function pulse(v) { show.pulse(v); }
   function ambiance(t) {
-    if (analyser && audioCtx && audioCtx.state === "running") {
-      analyser.getByteFrequencyData(freq);
-      var bass = (freq[1] + freq[2] + freq[3] + freq[4]) / 4 / 255;
-      avgBass = avgBass * 0.96 + bass * 0.04;
-      if (bass > 0.35 && bass > avgBass * 1.25 && t - lastBeat > 230) { lastBeat = t; pulse(Math.min(1, (bass - avgBass) * 3 + 0.5)); }
-      for (var i = 0; i < eqBars.length; i++) {   // bars spread on a log scale, bass on the left
-        var idx = Math.min(freq.length - 1, Math.round(2 + Math.pow(i / eqBars.length, 2) * 180));
-        eqBars[i].style.transform = "scaleY(" + Math.max(0.04, freq[idx] / 255).toFixed(3) + ")";
-      }
-    } else {   // no microphone: a gentle breathing, and a pulse on each new line of the lyrics
-      var br = (Math.sin(t / 900) + 1) / 2 * 0.18;
-      beat = Math.max(beat, br);
-      for (var j = 0; j < eqBars.length; j++) eqBars[j].style.transform = "scaleY(" + (0.08 + 0.25 * (Math.sin(t / 300 + j * 0.7) + 1) / 2 * (0.5 + br * 3)).toFixed(3) + ")";
-    }
-    beat *= 0.92; glowV = glowV * 0.85 + beat * 0.15;
-    $("flash").style.opacity = (beat * 0.32).toFixed(3);
-    document.documentElement.style.setProperty("--glow", Math.min(1, glowV * 1.6).toFixed(3));
-    document.documentElement.style.setProperty("--pump", (1 + beat * 0.035).toFixed(4));
-    drawFx(t); drawFw(t);
+    if (boost) { boost = 0; show.explode(); }
+    if (!(fxN++ % 12)) { var cs = getComputedStyle(document.documentElement); cols = show.cols = ["--c1", "--c2", "--c3"].map(function (v) { return cs.getPropertyValue(v).trim() || "#fff"; }); }
+    show.frame(t, progress.playing);
+    var ear = show.ear, on = ear.on() && ear.silent < 1500, hit = show.hit, i;
+    for (i = 0; i < eqBars.length; i++) eqBars[i].style.transform = "scaleY(" + (on ? Math.max(0.04, Math.pow(ear.bytes[2 + Math.round(Math.pow(i / eqBars.length, 2) * 180)] / 255, 1.5)) : 0.06 + 0.25 * hit).toFixed(3) + ")";
+    // the whole room moves with the beat: the picture punches, the polaroids swing left and right, the lyrics and the clock pump
+    var swing = Math.cos(Math.PI * show.b) * (show.sync ? 1 : 0), root = document.documentElement.style;
+    glowV += (hit - glowV) * 0.5;
+    $("vids").style.transform = "scale(" + (1 + hit * 0.022).toFixed(4) + ")";
+    $("slot0").style.transform = "rotate(" + (swing * 0.9).toFixed(3) + "deg) scale(" + (1 + hit * 0.014).toFixed(4) + ")";
+    $("slot1").style.transform = "rotate(" + (-swing * 0.9).toFixed(3) + "deg) scale(" + (1 + hit * 0.014).toFixed(4) + ")";
+    var lv = document.querySelector(".lyr-view"); if (lv) lv.style.transform = "scale(" + (1 + hit * 0.018).toFixed(4) + ")";
+    $("flash").style.opacity = (hit * (show.n % 4 === 0 ? 0.5 : 0.28)).toFixed(3);
+    root.setProperty("--glow", Math.min(1, glowV * 0.9).toFixed(3)); root.setProperty("--pump", (1 + hit * 0.05).toFixed(4));
+    drawFw(t);
     requestAnimationFrame(ambiance);
   }
 
@@ -807,7 +785,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     pollPhotos(); setInterval(pollPhotos, 6000); restartRotation();
     renderMusic(); pollSpotify(); setInterval(pollSpotify, 3000);
     setInterval(function () { if (sp) showStale(); }, 1000); requestAnimationFrame(frame);
-    newScene("start"); buildEq(); if (load(MIC) !== "0") startMic(); requestAnimationFrame(ambiance);
+    newScene("start"); buildEq(); dj.start(); if (load(MIC) !== "0") { startMic(); setInterval(hearing, 500); } requestAnimationFrame(ambiance);
   }
   async function start(k, cid) {
     key = k; $("m").textContent = "";
