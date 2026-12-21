@@ -87,7 +87,7 @@ body.setup,body.mouse{cursor:auto}
 .lyr-track p{padding:.4vh 0;font-size:7vh;font-weight:700;line-height:1.12;color:var(--cream);opacity:.25;transform:scale(.58);transition:transform .8s cubic-bezier(.22,.9,.25,1),opacity .8s}
 .lyr-track p.long{font-size:5.6vh}.lyr-track p.xlong{font-size:4.6vh}
 .lyr-track p.near{opacity:.55;transform:scale(.66)}
-.lyr-track p.on{opacity:1;transform:scale(1);color:var(--sun);text-shadow:0 0 2.6vh color-mix(in srgb,var(--c1) 60%,transparent),0 0 1vh rgba(255,207,107,.5)}
+.lyr-track p.on{opacity:1;transform:scale(1);color:var(--ink);text-shadow:0 0 2.6vh color-mix(in srgb,var(--c1) 60%,transparent),0 0 1vh color-mix(in srgb,var(--ink) 50%,transparent)}
 .lyrics .none{font-size:4vh;opacity:.6;font-style:italic}
 
 /* countdown + QR */
@@ -116,6 +116,51 @@ body.setup,body.mouse{cursor:auto}
 .off{position:fixed;left:2vw;bottom:1vh;z-index:4;color:var(--pink);font-size:1.6vh}
 .toast{position:fixed;right:2vw;bottom:2vh;z-index:7;padding:.8vh 1.2vw;border-radius:1vh;background:var(--cream);color:var(--night);font-size:2vh;opacity:0;transition:opacity .3s}
 .toast.on{opacity:1}
+
+/* light show: each song gets its own scene (lasers, spots, disco ball...) */
+#fx{position:fixed;inset:0;z-index:4;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
+#fw{position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
+.beams i{transition:opacity 2s}
+body[data-scene=rays] .beams i{opacity:.42}
+/* colour and style of the sung line change with each song */
+:root{--ink:var(--sun)}
+body[data-ink=white]{--ink:#fff}
+body[data-ink=c1]{--ink:color-mix(in srgb,var(--c1) 65%,#fff)}
+body[data-ink=c2]{--ink:color-mix(in srgb,var(--c2) 65%,#fff)}
+body[data-ink=grad] .lyr-track p.on{background:linear-gradient(90deg,var(--c1),var(--c3),var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 1.2vh color-mix(in srgb,var(--c1) 70%,transparent))}
+body[data-type=italic] .lyr-track p{font-style:italic}
+body[data-type=caps] .lyr-track p{text-transform:uppercase;letter-spacing:.03em;font-size:6vh}
+body[data-type=caps] .lyr-track p.long{font-size:4.8vh}
+body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
+
+/* countdown: rolling digits, progress of the last hour */
+.clock strong .d{display:inline-block}
+.clock strong .d.roll{animation:roll .5s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes roll{from{transform:translateY(-.45em) scale(.85);opacity:0;filter:blur(.4vh)}}
+.clock .bar{height:.9vh;width:80%;margin:1.6vh auto 0;border-radius:1vh;background:rgba(251,238,221,.14);overflow:hidden}
+.clock .bar i{display:block;height:100%;width:var(--p,0%);border-radius:inherit;background:linear-gradient(90deg,var(--c2),var(--c1),var(--sun));box-shadow:0 0 2vh var(--c1);transition:width .4s}
+/* big announcements: 1 h, 30 min, 15, 10, 5, 2 */
+.alert{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .5s;
+  background:radial-gradient(circle,color-mix(in srgb,var(--c1) 30%,rgba(13,13,9,.7)),rgba(13,13,9,.9) 72%)}
+.alert.on{opacity:1}
+.alert b{font:700 22vh/1 "Libre Bodoni",serif;color:var(--sun);text-shadow:0 0 6vh var(--c1),0 0 1.5vh #fff;animation:slam .8s cubic-bezier(.2,1.5,.4,1)}
+.alert small{margin-top:3vh;color:var(--cream);font:italic 400 5.5vh/1 "Libre Bodoni",serif;letter-spacing:.05em;animation:rise .9s .35s both}
+@keyframes slam{0%{transform:scale(3);opacity:0;filter:blur(2vh)}60%{transform:scale(.95);opacity:1;filter:none}100%{transform:scale(1)}}
+@keyframes rise{from{transform:translateY(4vh);opacity:0}}
+/* last minute: a ring that empties, then 10 to 1 */
+.final{background:radial-gradient(circle,rgba(13,13,9,.5),rgba(13,13,9,.9) 70%)}
+.final .ring{position:absolute;width:82vh;height:82vh;transform:rotate(-90deg)}
+.final .ring circle{fill:none;stroke-width:1.5}
+.final .ring .tr{stroke:rgba(251,238,221,.12)}
+.final .ring .pg{stroke:var(--c1);stroke-dasharray:289;stroke-linecap:round;transition:stroke-dashoffset 1s linear;filter:drop-shadow(0 0 1.4vh var(--c1))}
+.final .lm{display:flex;flex-direction:column;align-items:center}
+.final .lm small{color:var(--cream);font:italic 400 5vh/1 "Libre Bodoni",serif;letter-spacing:.05em;text-shadow:none}
+.final .lm span{font-size:34vh;font-variant-numeric:tabular-nums;animation:hb 1s ease-out}
+@keyframes hb{0%{transform:scale(1.14)}30%{transform:scale(.97)}100%{transform:scale(1)}}
+.final.m10 span{font-size:58vh;color:var(--k);text-shadow:0 0 9vh var(--k),0 0 2vh #fff;animation:boom .9s cubic-bezier(.2,1.4,.4,1)}
+@keyframes boom{0%{transform:scale(2.6);opacity:0;filter:blur(3vh)}35%{transform:scale(.94);opacity:1;filter:none}100%{transform:scale(1)}}
+.final.shk{animation:shake .5s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-1.4vh,.7vh)}40%{transform:translate(1.1vh,-.9vh)}60%{transform:translate(-.7vh,.5vh)}80%{transform:translate(.4vh,-.3vh)}}
 </style>
 </head>
 <body class="setup">
@@ -130,8 +175,8 @@ body.setup,body.mouse{cursor:auto}
   <section class="cell lyrics" id="lyrics"><span class="label">Karaoké</span><p class="none">Les paroles s'affichent ici.</p></section>
   <section class="cell tv-count"><img class="logo" src="/newyear27/titre.webp" alt="Nouvel An"><div class="clock" id="clock"></div><div class="eq" id="eq"></div></section>
 </div>
-<div class="final" id="final"></div>
-<div class="confetti" id="confetti"></div>
+<canvas id="fx" width="960" height="540"></canvas><div class="final" id="final"></div>
+<div class="confetti" id="confetti"></div><div class="alert" id="alert"></div><canvas id="fw"></canvas>
 <p class="off" id="off" hidden>Connexion perdue, nouvel essai…</p>
 <div class="toast" id="toast"></div>
 <div class="setup-box" id="setup">
@@ -373,7 +418,7 @@ body.setup,body.mouse{cursor:auto}
         var list = (qd && qd.queue || []).filter(function (x, k) { return x && x.type === "track" && !(k === 0 && t && x.id === t.id); }).slice(0, 3);
         queueHtml = list.map(function (x) { return '<li><img src="' + esc(cover(x)) + '" alt=""><div><b>' + esc(x.name) + "</b><span>" + esc(artists(x)) + "</span></div></li>"; }).join("");
       }
-      if (changed) { renderMusic(); loadLyrics(t); if (t) { var ims = (t.album && t.album.images) || []; paletteFrom((ims[1] || ims[0] || {}).url || ""); } pulse(1); } else { var q2 = document.querySelector(".queue"); if (q2 && q2.innerHTML !== queueHtml) q2.innerHTML = queueHtml; }
+      if (changed) { renderMusic(); loadLyrics(t); if (t) { var ims = (t.album && t.album.images) || []; paletteFrom((ims[1] || ims[0] || {}).url || ""); } newScene(t && t.id); pulse(1); } else { var q2 = document.querySelector(".queue"); if (q2 && q2.innerHTML !== queueHtml) q2.innerHTML = queueHtml; }
       if (!t) {
         if (Date.now() - diagAt > 20000) {   // tell which account and which devices Spotify sees
           diagAt = Date.now();
@@ -475,20 +520,53 @@ body.setup,body.mouse{cursor:auto}
     if (e.key === "+" || e.key === "-") { offset += e.key === "+" ? 250 : -250; store(OFFSET, String(offset)); toast("Paroles : " + (offset > 0 ? "+" : "") + offset / 1000 + " s"); }
   });
 
-  // ══ Countdown, the last ten seconds full screen, then "Bonne année" ══
-  var finalShownUntil = 0;
+  // ══ Countdown: rolling digits, announcements, the last minute full screen, fireworks at midnight ══
+  var finalShownUntil = 0, lastClock = "", alertUntil = 0, fwShowUntil = 0, fwTailUntil = 0;
+  var MILES = [[3600, "1 heure", "avant 2027"], [1800, "30 minutes", "avant 2027"], [900, "15 minutes", "avant 2027"], [600, "10 minutes", "avant 2027"], [300, "5 minutes", "Préparez vos verres"], [120, "2 minutes", "Tout le monde est là ?"]];
+  var KCOL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--sun)"];
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function tick() {
-    var left = MIDNIGHT - Date.now(), s = Math.ceil(left / 1000), cl = $("clock"), fin = $("final");
+    var left = MIDNIGHT - Date.now(), s = Math.ceil(left / 1000), cl = $("clock"), fin = $("final"), al = $("alert");
     if (s > 0) {
       var d = Math.floor(s / 86400), t = d >= 1 ? d + " jour" + (d > 1 ? "s" : "") : pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60);
-      if (cl.dataset.mode !== "count") { cl.dataset.mode = "count"; cl.innerHTML = "<small>2027 dans</small><strong></strong>"; }
-      cl.querySelector("strong").textContent = t;
-      if (s <= 10) { fin.classList.add("on"); if (fin.dataset.s !== String(s)) { fin.dataset.s = s; fin.innerHTML = "<span>" + s + "</span>"; } }
+      if (cl.dataset.mode !== "count") { cl.dataset.mode = "count"; cl.innerHTML = "<small></small><strong></strong><div class=\"bar\"><i></i></div>"; lastClock = ""; }
+      cl.querySelector("small").textContent = s <= 600 ? "Préparez-vous" : s <= 3600 ? "Dernière heure" : "2027 dans";
+      if (t !== lastClock) {
+        var h = "";
+        for (var i = 0; i < t.length; i++) h += '<span class="d' + (lastClock && t[i] !== lastClock[i] ? " roll" : "") + '">' + t[i] + "</span>";
+        cl.querySelector("strong").innerHTML = h; lastClock = t;
+      }
+      var bar = cl.querySelector(".bar"); bar.style.display = s <= 3600 ? "" : "none"; bar.firstChild.style.setProperty("--p", (100 - s / 36).toFixed(2) + "%");
+      MILES.forEach(function (m) { if (s <= m[0] && s > m[0] - 6 && al.dataset.m !== String(m[0])) { al.dataset.m = m[0]; announce(m[1], m[2]); } });
+      if (Date.now() > alertUntil) al.classList.remove("on");
+      if (s <= 60 && fin.dataset.s !== String(s)) { fin.dataset.s = s; lastMinute(fin, s); }
     } else {
       if (cl.dataset.mode !== "year") { cl.dataset.mode = "year"; cl.innerHTML = '<img src="/newyear27/bonne-annee.webp" alt="Bonne année"><small>2027</small>'; }
-      if (left > -60000 && fin.dataset.s !== "0") { fin.dataset.s = "0"; fin.classList.add("on"); fin.innerHTML = '<img src="/newyear27/bonne-annee.webp" alt="Bonne année 2027">'; confetti(); finalShownUntil = Date.now() + 20000; }
+      if (left > -60000 && fin.dataset.s !== "0") {
+        fin.dataset.s = "0"; fin.className = "final on"; fin.innerHTML = '<img src="/newyear27/bonne-annee.webp" alt="Bonne année 2027">';
+        confetti(); finalShownUntil = Date.now() + 20000; fwShowUntil = Date.now() + 60000; fwTailUntil = Date.now() + 600000;
+        for (var k = 0; k < 7; k++) setTimeout(rocket, k * 180); ring(innerWidth / 2, innerHeight / 2, 1); boost = 1; pulse(1);
+      }
       if (Date.now() > finalShownUntil) fin.classList.remove("on");
+    }
+  }
+  function announce(big, small) {
+    var al = $("alert"); al.innerHTML = "<b>" + big + "</b><small>" + small + "</small>"; al.classList.add("on");
+    alertUntil = Date.now() + 6500; boost = 1; pulse(1); ring(innerWidth / 2, innerHeight / 2, 0);
+    for (var i = 0; i < 5; i++) setTimeout(rocket, 400 + i * 450);
+  }
+  function lastMinute(fin, s) {
+    if (s > 10) {
+      if (!fin.querySelector(".ring")) fin.innerHTML = '<svg class="ring" viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="46"/><circle class="pg" cx="50" cy="50" r="46"/></svg><div class="lm"><small>Dernière minute</small><span></span></div>';
+      fin.className = "final on m60";
+      var sp = fin.querySelector(".lm span"); sp.textContent = s; sp.style.animation = "none"; void sp.offsetWidth; sp.style.animation = "";
+      fin.querySelector(".pg").style.strokeDashoffset = (289 * (1 - s / 60)).toFixed(1);
+      pulse(0.5);
+    } else {
+      fin.className = "final on m10"; void fin.offsetWidth; fin.classList.add("shk");
+      fin.innerHTML = '<span style="--k:' + KCOL[s % 4] + '">' + s + "</span>";
+      ring(innerWidth / 2, innerHeight / 2, 1); boost = 1; pulse(1);
+      if (s <= 3) rocket();
     }
   }
   function confetti() {
@@ -499,6 +577,118 @@ body.setup,body.mouse{cursor:auto}
       box.appendChild(c);
     }
     setTimeout(function () { box.innerHTML = ""; }, 11000);
+  }
+
+  // ══ Light show: a scene per song, drawn behind the panels ══
+  var fxg = $("fx").getContext("2d"), FXW = 960, FXH = 540, scene = { kind: "calm", h: 1, t0: 0 }, cols = ["#ff8fb3", "#5fd3cf", "#ffcf6b"], boost = 0, fxN = 0, qrBox = null;
+  var KINDS = ["lasers", "spots", "disco", "scan", "rays", "bokeh", "cross", "calm"];
+  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function hr(h, i) { var x = Math.sin((h % 9973) * 0.37 + i * 12.9898) * 43758.5453; return x - Math.floor(x); }
+  function newScene(id) {
+    var h = hash(String(id || Math.random())), k = KINDS[h % KINDS.length];
+    if (k === scene.kind) k = KINDS[(h + 1) % KINDS.length];
+    scene = { kind: k, h: h, t0: performance.now() };
+    var b = document.body.dataset; b.scene = k;
+    var ink = ["sun", "white", "c1", "grad", "c2", "sun"][(h >>> 4) % 6]; if (ink === b.ink) ink = ink === "sun" ? "white" : "sun"; b.ink = ink;
+    b.type = ["bold", "italic", "caps", "bold"][(h >>> 8) % 4];
+  }
+  if (q.get("demo")) window.nyScene = function (k, ink, type) { newScene(k); scene.kind = k; var b = document.body.dataset; b.scene = k; if (ink) b.ink = ink; if (type) b.type = type; };
+  function line(g, x, y, x2, y2, col, al) {
+    g.strokeStyle = col; g.globalAlpha = al * 0.25; g.lineWidth = 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+    g.globalAlpha = al; g.lineWidth = 2; g.stroke(); g.strokeStyle = "#fff"; g.globalAlpha = al * 0.5; g.lineWidth = 0.7; g.stroke();
+  }
+  function drawFx(now) {
+    if (!(fxN++ % 15)) { var cs = getComputedStyle(document.documentElement); cols = ["--c1", "--c2", "--c3"].map(function (v) { return cs.getPropertyValue(v).trim() || "#fff"; }); }
+    var g = fxg, W = FXW, H = FXH, t = (now - scene.t0) / 1000, b = Math.min(1, beat * 1.3 + boost), h = scene.h, k = boost > 0.25 ? "lasers" : scene.kind, fade = Math.min(1, t / 2.5), i, n;
+    boost *= 0.985;
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
+    if (k === "lasers" || k === "cross") {   // fans of laser beams that sweep, brighter on each beat
+      n = 6 + h % 6;
+      var org = k === "lasers" ? (h & 1 ? [[W / 2, H + 4]] : [[W * 0.12, H + 4], [W * 0.88, H + 4]]) : [[-4, -4], [W + 4, -4]];
+      org.forEach(function (o, oi) {
+        for (i = 0; i < n; i++) {
+          var base = k === "lasers" ? -Math.PI / 2 : (oi ? Math.PI * 0.75 : Math.PI * 0.25);
+          var a = base + 1.1 * (i / (n - 1) - 0.5) + Math.sin(t * (0.5 + (h % 7) * 0.08) + oi * 2 + i * 0.15) * 0.55;
+          line(g, o[0], o[1], o[0] + Math.cos(a) * W * 1.3, o[1] + Math.sin(a) * W * 1.3, cols[(i + oi) % 3], fade * (0.4 + b * 0.6));
+        }
+      });
+    } else if (k === "spots") {   // big moving spotlights
+      for (i = 0; i < 4; i++) {
+        var x = W * (0.5 + 0.42 * Math.sin(t * (0.25 + i * 0.05) + i * 1.7)), y = H * (0.5 + 0.38 * Math.sin(t * (0.19 + i * 0.04) + i * 2.3)), r = H * (0.32 + 0.06 * Math.sin(t + i));
+        var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, cols[i % 3]); gr.addColorStop(1, "rgba(0,0,0,0)");
+        g.globalAlpha = fade * (0.42 + b * 0.5); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      }
+    } else if (k === "disco") {   // reflections of a mirror ball turning above the room
+      var cx = W / 2, cy = -H * 0.15, rot = t * 0.12;
+      for (i = 0; i < 170; i++) {
+        var rr = H * (0.25 + hr(h, i) * 1.25), th = hr(h, i + 300) * Math.PI * 2 + rot * (0.6 + hr(h, i + 600) * 0.5);
+        var px = cx + Math.cos(th) * rr * 1.5, py = cy + Math.abs(Math.sin(th)) * rr;
+        if (px < -5 || px > W + 5 || py > H + 5) continue;
+        g.globalAlpha = fade * (0.55 + b * 0.45) * (0.55 + 0.45 * Math.sin(t * 3 + i)); g.fillStyle = i % 4 ? "#fff" : cols[i % 3];
+        g.beginPath(); g.arc(px, py, 3 + b * 2.5, 0, 7); g.fill();
+      }
+    } else if (k === "scan") {   // laser lines that scan the room up and down
+      for (i = 0; i < 4; i++) {
+        var yy = H * (0.5 + 0.48 * Math.sin(t * (0.45 + i * 0.17) + i * 1.3));
+        line(g, 0, yy, W, yy + Math.sin(t * 0.3 + i) * 40, cols[i % 3], fade * (0.42 + b * 0.58));
+      }
+      for (i = 0; i < 3; i++) { var xx = W * (0.5 + 0.48 * Math.sin(t * (0.3 + i * 0.13) + i * 2)); line(g, xx, 0, xx, H, cols[(i + 1) % 3], fade * (0.3 + b * 0.55)); }
+    } else if (k === "rays") {   // slow light rays from the ceiling
+      for (i = 0; i < 9; i++) {
+        var aa = Math.PI / 2 + Math.sin(t * 0.15 + i * 0.9) * 0.9, w2 = 0.035 + (i % 3) * 0.015;
+        g.globalAlpha = fade * (0.1 + b * 0.18); g.fillStyle = cols[i % 3];
+        g.beginPath(); g.moveTo(W / 2, -10); g.lineTo(W / 2 + Math.cos(aa - w2) * W * 1.5, -10 + Math.sin(aa - w2) * W * 1.5); g.lineTo(W / 2 + Math.cos(aa + w2) * W * 1.5, -10 + Math.sin(aa + w2) * W * 1.5); g.fill();
+      }
+    } else if (k === "bokeh") {   // soft blurred lights floating up
+      for (i = 0; i < 28; i++) {
+        var by = H + 40 - ((t * (10 + hr(h, i) * 22) + hr(h, i + 50) * (H + 80)) % (H + 80)), bx = hr(h, i + 90) * W + Math.sin(t * 0.5 + i) * 14, br = 6 + hr(h, i + 140) * 22;
+        var g2 = g.createRadialGradient(bx, by, 0, bx, by, br); g2.addColorStop(0, cols[i % 3]); g2.addColorStop(0.7, cols[i % 3]); g2.addColorStop(1, "rgba(0,0,0,0)");
+        g.globalAlpha = fade * (0.2 + b * 0.3); g.fillStyle = g2; g.fillRect(bx - br, by - br, 2 * br, 2 * br);
+      }
+    }
+    // never over the QR code, so phones can always read it
+    if (!(fxN % 30)) { var qb = document.querySelector(".qr"); qrBox = qb && qb.getBoundingClientRect(); }
+    if (qrBox) { var sc = W / innerWidth; g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect((qrBox.left - 8) * sc, (qrBox.top - 8) * sc, (qrBox.width + 16) * sc, (qrBox.height + 16) * sc); }
+    g.globalAlpha = 1;
+  }
+
+  // ══ Fireworks (announcements, last seconds, midnight) ══
+  var fw = $("fw"), fwg = fw.getContext("2d"), parts = [], rings = [];
+  function sizeFw() { fw.width = innerWidth; fw.height = innerHeight; }
+  addEventListener("resize", sizeFw); sizeFw();
+  function rocket() {
+    var H = fw.height, u = H / 1080;
+    parts.push({ x: fw.width * (0.12 + Math.random() * 0.76), y: H, vx: (Math.random() - 0.5) * 3 * u, vy: -(15 + Math.random() * 7) * u, rocket: 1, life: 1, col: "#ffe2a8" });
+  }
+  function burst(x, y) {
+    var u = fw.height / 1080, n = 70 + Math.random() * 60 | 0, c1 = Math.random() < 0.3 ? "#ffd889" : cols[Math.random() * 3 | 0], c2 = Math.random() < 0.5 ? "#fff" : cols[Math.random() * 3 | 0];
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, sp = (2.5 + Math.random() * 8) * u;
+      parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, decay: 0.008 + Math.random() * 0.012, col: i % 3 ? c1 : c2 });
+    }
+    rings.push({ x: x, y: y, r: 0, life: 1, col: c1, big: 0 });
+  }
+  function ring(x, y, big) { rings.push({ x: x, y: y, r: 0, life: 1, col: cols[0], big: big }); }
+  function drawFw(now) {
+    var g = fwg, W = fw.width, H = fw.height, u = H / 1080;
+    if (Date.now() < fwShowUntil) { if (Math.random() < 0.07) rocket(); } else if (Date.now() < fwTailUntil && Math.random() < 0.006) rocket();
+    if (!parts.length && !rings.length) { if (fw._dirty) { g.clearRect(0, 0, W, H); fw._dirty = 0; } return; }
+    fw._dirty = 1;
+    g.globalCompositeOperation = "destination-out"; g.globalAlpha = 1; g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = "lighter";
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i];
+      if (p.rocket) { p.x += p.vx; p.y += p.vy; p.vy += 0.25 * u; if (p.vy > -1.5 * u) { parts.splice(i, 1); burst(p.x, p.y); continue; } g.globalAlpha = 1; g.fillStyle = p.col; g.fillRect(p.x - 1.5, p.y - 1.5, 3, 5); continue; }
+      p.x += p.vx; p.y += p.vy; p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.09 * u; p.life -= p.decay;
+      if (p.life <= 0) { parts.splice(i, 1); continue; }
+      g.globalAlpha = p.life; g.fillStyle = p.col; g.fillRect(p.x - 2, p.y - 2, 4 * u + 1, 4 * u + 1);
+    }
+    for (var j = rings.length - 1; j >= 0; j--) {
+      var r = rings[j]; r.r += (r.big ? 28 : 9) * u; r.life -= r.big ? 0.03 : 0.04;
+      if (r.life <= 0) { rings.splice(j, 1); continue; }
+      g.globalAlpha = r.life * 0.7; g.strokeStyle = r.col; g.lineWidth = (r.big ? 10 : 3) * u * r.life; g.beginPath(); g.arc(r.x, r.y, r.r, 0, 7); g.stroke();
+    }
+    g.globalAlpha = 1;
   }
 
   // ══ Start ══
@@ -558,6 +748,7 @@ body.setup,body.mouse{cursor:auto}
     $("flash").style.opacity = (beat * 0.32).toFixed(3);
     document.documentElement.style.setProperty("--glow", Math.min(1, glowV * 1.6).toFixed(3));
     document.documentElement.style.setProperty("--pump", (1 + beat * 0.035).toFixed(4));
+    drawFx(t); drawFw(t);
     requestAnimationFrame(ambiance);
   }
 
@@ -572,7 +763,7 @@ body.setup,body.mouse{cursor:auto}
     pollPhotos(); setInterval(pollPhotos, 6000); restartRotation();
     renderMusic(); pollSpotify(); setInterval(pollSpotify, 3000);
     setInterval(function () { if (sp) showStale(); }, 1000); requestAnimationFrame(frame);
-    buildEq(); if (load(MIC) !== "0") startMic(); requestAnimationFrame(ambiance);
+    newScene("start"); buildEq(); if (load(MIC) !== "0") startMic(); requestAnimationFrame(ambiance);
   }
   async function start(k, cid) {
     key = k; $("m").textContent = "";
