@@ -42,6 +42,7 @@ body.setup,body.mouse{cursor:auto}
 .queue b{display:block;font-size:2.2vh;line-height:1.15}
 .queue span{font-size:1.8vh;opacity:.8}
 .queue b,.queue span,.now b,.now span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:24vw}
+.who{margin-top:.8vh;font-size:1.7vh;opacity:.6}
 .stale{position:absolute;left:2.2vh;right:2.2vh;bottom:1vh;color:var(--pink);font-size:1.7vh}
 .connect{margin:auto;text-align:center;font-size:2.4vh;opacity:.85}
 
@@ -222,15 +223,19 @@ body.setup,body.mouse{cursor:auto}
   }
   function cover(t, big) { var im = t.album && t.album.images || []; return (big ? im[0] : im[im.length - 1] || im[0] || {}).url || ""; }
   function artists(t) { return (t.artists || []).map(function (a) { return a.name; }).join(", "); }
-  var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null, busy = false, pauseUntil = 0, lastOk = Date.now(), lastErr = "";
+  var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null, busy = false, whoText = "", pauseUntil = 0, lastOk = Date.now(), lastErr = "";
   async function pollSpotify() {
     // one request at a time, and a pause when Spotify asks to slow down
     if (!sp || busy || Date.now() < pauseUntil) return;
     busy = true;
     try {
-      var now = await spGet("/me/player/currently-playing?additional_types=track");
-      // some players answer "nothing" here while /me/player knows the song: ask it too
-      if (!now || !now.item) now = await spGet("/me/player?additional_types=track");
+      // /me/player also says which device plays, and whether it is paused
+      var now = await spGet("/me/player?additional_types=track");
+      if (!now || !now.item) now = await spGet("/me/player/currently-playing?additional_types=track");
+      if (!me) me = await spGet("/me");
+      var who = (now && now.device ? (now.is_playing ? "Lecture sur « " : "En pause sur « ") + now.device.name + " »" : (now && !now.is_playing ? "En pause" : "")) +
+        (me ? " · compte « " + (me.display_name || me.id) + " »" : "");
+      whoText = who; var wEl = $("who"); if (wEl && wEl.textContent !== who) wEl.textContent = who;
       var t = now && now.item && now.item.type !== "episode" && now.currently_playing_type !== "ad" ? now.item : null;
       if (t) progress = { ms: now.progress_ms, at: Date.now(), playing: now.is_playing, dur: t.duration_ms };
       else progress.playing = false;
@@ -246,7 +251,6 @@ body.setup,body.mouse{cursor:auto}
       if (!t) {
         if (Date.now() - diagAt > 20000) {   // tell which account and which devices Spotify sees
           diagAt = Date.now();
-          if (!me) me = await spGet("/me");
           var dv = await spGet("/me/player/devices");
           var names = (dv && dv.devices || []).map(function (d) { return d.name + (d.is_active ? " (actif)" : ""); });
           spStatus = "Spotify ne voit rien jouer sur le compte « " + ((me && (me.display_name || me.id)) || "?") + " ». " +
@@ -272,8 +276,9 @@ body.setup,body.mouse{cursor:auto}
     var b = $("music-body");
     if (!track) { b.className = "connect"; b.textContent = !sp ? "Spotify n'est pas connecté. Recharge la page pour te connecter." : spStatus || "Connexion à Spotify…"; return; }
     b.className = "";
-    b.innerHTML = '<div class="now"><img src="' + esc(cover(track, true)) + '" alt=""><div><b>' + esc(track.name) + "</b><span>" + esc(artists(track)) + '</span></div></div><div class="bar"><i id="pbar"></i></div>' +
+    b.innerHTML = '<div class="now"><img src="' + esc(cover(track, true)) + '" alt=""><div><b>' + esc(track.name) + "</b><span>" + esc(artists(track)) + '</span></div></div><div class="bar"><i id="pbar"></i></div><p class="who" id="who"></p>' +
       (queueHtml ? '<p class="next">À suivre</p><ul class="queue">' + queueHtml + "</ul>" : "");
+    $("who").textContent = whoText;
   }
 
   // ══ Karaoke: synced lyrics from LRCLIB, aligned on Spotify's position ══
