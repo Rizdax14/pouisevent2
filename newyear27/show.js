@@ -284,7 +284,7 @@
     // the pattern changes every 4 bars, on the "1"
     if (this.phrase0 == null || (fresh && Math.abs(n - this.phrase0) > 4096)) this.phrase0 = n - mod(n, 4);
     var ph = Math.floor((n - this.phrase0) / 16), calm = heard ? (ear.quiet > 1200 || ear.level < 0.18) : false;
-    var boom = now - this.big, set = calm && boom > 5000 ? this.soft : this.hot, name = this.force || (!sync && !this.party && ph % 3 === 2 ? this.soft[ph % 3] : set[mod(ph, set.length)]);
+    var boom = Math.max(0, now - this.big), set = calm && boom > 5000 ? this.soft : this.hot, name = this.force || (!sync && !this.party && ph % 3 === 2 ? this.soft[ph % 3] : set[mod(ph, set.length)]);
     this.name = name; this.sync = sync; this.calm = calm; this.b = b; this.n = n; this.p = p; this.hit = hit; this.phrase = ph;
     this.draw(name, b, n, p, hit, fresh, boom, dt, calm);
     if (this.dj) this.dj.frame(now, sync ? b : null, sync ? T.period : 0, ph, fresh && mod(n, 4) === 0, calm, this.seed, boom < 60);

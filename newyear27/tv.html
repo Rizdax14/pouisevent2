@@ -42,7 +42,7 @@ body.setup,body.mouse{cursor:auto}
 .eq{position:absolute;left:1.6vw;right:1.6vw;bottom:1.4vh;height:7vh;display:flex;align-items:flex-end;gap:.35vw;opacity:.85}
 .eq i{flex:1;height:100%;border-radius:.4vh .4vh 0 0;background:linear-gradient(to top,var(--c2),var(--c1));transform-origin:bottom;transform:scaleY(.04)}
 .sparks{position:absolute;inset:0;pointer-events:none}
-.label{position:absolute;left:2vh;top:1.4vh;z-index:2;color:color-mix(in srgb,var(--c2) 70%,#fff);font:italic 400 2.2vh/1 "Libre Bodoni",serif}
+.label{position:absolute;left:2vh;top:1.4vh;z-index:2;color:color-mix(in srgb,var(--c2) 35%,#fff);font:italic 400 2.2vh/1 "Libre Bodoni",serif}
 
 /* photos */
 /* two polaroids in Instagram post format (4:5), the logo and the QR code between them */
@@ -197,7 +197,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 </div>
 <button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
-<script src="/newyear27/show.js?v=1"></script>
+<script src="/newyear27/show.js?v=2"></script>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
@@ -755,7 +755,12 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
   }
   function buildEq() { var h = ""; for (var i = 0; i < 28; i++) h += "<i></i>"; $("eq").innerHTML = h; eqBars = Array.prototype.slice.call($("eq").children); }
   function pulse(v) { show.pulse(v); }
+  // an error in one image must never stop the show: the next image is always booked first
   function ambiance(t) {
+    requestAnimationFrame(ambiance);
+    try { paint(t); } catch (e) { if (!ambiance.said) { ambiance.said = 1; console.error(e); } }
+  }
+  function paint(t) {
     if (boost) { boost = 0; show.explode(); }
     if (!(fxN++ % 12)) { var cs = getComputedStyle(document.documentElement); cols = show.cols = ["--c1", "--c2", "--c3"].map(function (v) { return cs.getPropertyValue(v).trim() || "#fff"; }); }
     show.frame(t, progress.playing);
@@ -771,7 +776,6 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     $("flash").style.opacity = (hit * (show.n % 4 === 0 ? 0.5 : 0.28)).toFixed(3);
     root.setProperty("--glow", Math.min(1, glowV * 0.9).toFixed(3)); root.setProperty("--pump", (1 + hit * 0.05).toFixed(4));
     drawFw(t);
-    requestAnimationFrame(ambiance);
   }
 
   function run() {
