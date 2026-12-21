@@ -199,7 +199,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 </div>
 <button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
-<script src="/newyear27/show.js?v=5"></script>
+<script src="/newyear27/show.js?v=6"></script>
 <script src="/newyear27/link.js?v=1"></script>
 <script>
 (function () {
@@ -600,7 +600,11 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     { src: "/newyear27/fond2.mp4", len: 6, hot: 1, acc: [0.167, 0.667, 1.167, 1.708, 2.167, 2.667, 3.208, 3.708, 4.208, 4.708, 5.208, 5.667] },   // nods and scratches
     { src: "/newyear27/fond3.mp4", len: 3.8333, hot: 1, acc: [0.208, 0.667, 1.167, 1.667, 2.125, 2.625, 3.167, 3.667] },   // fist in the air
     { src: "/newyear27/fond4.mp4", len: 6, acc: [0.333, 0.833, 1.333, 1.833, 2.333, 2.792, 3.167, 3.667, 4.208, 4.75, 5.292, 5.792] },   // sways
-    { src: "/newyear27/fond5.mp4", len: 3.2083, hot: 1, acc: [0.167, 0.625, 1, 1.417, 1.833, 2.25, 2.625, 3] }   // bounces
+    { src: "/newyear27/fond5.mp4", len: 3.2083, hot: 1, acc: [0.167, 0.625, 1, 1.417, 1.833, 2.25, 2.625, 3] },   // bounces
+    { src: "/newyear27/fond6.mp4", len: 4.5, acc: [0.458, 0.958, 1.458, 1.958, 2.458, 2.958, 3.458, 3.958, 4.458] },   // one hand on the headphones, nods
+    { src: "/newyear27/fond7.mp4", len: 6, hot: 1, acc: [0.375, 0.875, 1.375, 1.833, 2.333, 2.792, 3.292, 3.792, 4.292, 4.792, 5.292, 5.75] },   // both hands on the headphones, sways
+    { src: "/newyear27/fond8.mp4", len: 2.875, hot: 1, acc: [0.125, 0.625, 1.042, 1.542, 2, 2.5] },   // fist pumping next to his head
+    { src: "/newyear27/fond9.mp4", len: 3.4583, hot: 1, acc: [0.292, 0.792, 1.292, 1.75, 2.25, 2.75, 3.25] }   // points at the ceiling, other hand on the headphones
   ];
   var dj = new NYShow.Dj([$("bgv0"), $("bgv1")], CLIPS), show = new NYShow.Show({ canvas: $("fx"), dj: dj }), cols = show.cols, boost = 0, fxN = 0;
   // ══ The music plays on another PC: its page son.html sends the beat, we follow it (link.js) ══

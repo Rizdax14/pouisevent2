@@ -351,7 +351,9 @@
     if (this.nextAt != null && now > this.nextAt) {   // prepare the next loop in the background, already in time with the music
       this.nextAt = null; var wantHot = calm ? !this.clips[this.idx[this.cur]].hot : this.cuts % 4 !== 3;
       var list = shuffle(this.clips.map(function (_, i) { return i; }), seed ^ (ph * 31)).filter(function (i) { return i !== me.idx[me.cur] && !!me.clips[i].hot === wantHot; });
-      if (list.length) { this.load(other, list[0]); this.readyAt = now + 1200; }
+      // the loop not seen for the longest time goes first, so all of them get their turn
+      var past = this.past = this.past || []; list.sort(function (x, y) { return past.lastIndexOf(x) - past.lastIndexOf(y); });
+      if (list.length) { past.push(list[0]); if (past.length > 40) past.shift(); this.load(other, list[0]); this.readyAt = now + 1200; }
     }
     for (var s = 0; s < 2; s++) if (this.idx[s] >= 0) this.steer(s, b, period, now);
   };
