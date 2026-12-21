@@ -693,7 +693,7 @@ body.show10 .wall .cell{opacity:0}
     }, function (up) { if (up) for (var i = 0; i < 6; i++) setTimeout(ping, i * 300); });
     setInterval(ping, 5000);
   }
-  function ping() { if (link) link.send("ping", { id: me8, a: performance.now() }); }
+  function ping() { if (link) link.send("ping", { id: me8, a: performance.now(), mix: 1 }); }
   function newScene(id) {
     var h = NYShow.hash(String(id || Math.random())), b = document.body.dataset; show.song(id || "none"); if (link) link.send("song", {});
     var ink = ["sun", "white", "c1", "grad", "c2", "sun"][(h >>> 4) % 6]; if (ink === b.ink) ink = ink === "sun" ? "white" : "sun"; b.ink = ink;

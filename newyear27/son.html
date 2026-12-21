@@ -85,7 +85,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
   }
 
   // ══ The mix of midnight: the file stays on this PC (browser storage), and starts alone so that its midnight is the real one ══
-  var Q = new URLSearchParams(location.search), M = NYMix.MIX, clock = new NYMix.Clock().keep(), buf = null, playing = null, mixAt = 0, spec = null, spot = null, over = false, saidAt = 0;
+  var Q = new URLSearchParams(location.search), M = NYMix.MIX, clock = new NYMix.Clock().keep(), buf = null, playing = null, oldTv = -1e9, mixAt = 0, spec = null, spot = null, over = false, saidAt = 0;
   // ?minuit=60 : for a test, midnight in 60 seconds
   var MIDNIGHT = Q.get("minuit") ? Date.now() + Number(Q.get("minuit")) * 1000 : Date.parse("2027-01-01T00:00:00+01:00"), START = MIDNIGHT - M.zero * 1000;
   function db(mode, fn) {
@@ -135,7 +135,8 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
     $("mwake").hidden = !asleep; $("mstop").hidden = !p; $("mback").hidden = !(over && !p && wait < 0 && wait > -M.over); $("mtry").hidden = !!p || (wait < 60 && wait > -M.over); $("mpick").hidden = !!p;
     $("mbig").textContent = on ? (p.real ? "" : "Répétition : ") + mmss(ctx.currentTime - p.t0 + p.from) : over || wait < -M.over ? "Mix terminé" : wait > 86400 ? "Départ dans " + Math.floor(wait / 86400) + " j " + Math.floor(wait % 86400 / 3600) + " h" : "Départ dans " + mmss(wait);
     st("s3", asleep ? false : clock.ok ? true : null, asleep ? "Clique sur « Activer le mix » pour qu'il puisse partir tout seul." : clock.ok ? "Prêt, à l'heure exacte. Laisse cette page ouverte." : "Je vérifie l'heure exacte…");
-    if (on) st("s4", spot ? spot.ok : null, !spot ? "Mets Spotify en pause s'il joue encore." : spot.ok ? "Spotify est en pause." : "Mets Spotify en pause à la main" + (spot.mod || spot.none ? "." : " (sur l'écran du bar, reconnecte Spotify pour que ça se fasse tout seul)."));
+    if (performance.now() - oldTv < 12000) st("s4", false, "L'écran du bar est une ancienne version : recharge sa page (touche F5).");
+    else if (on) st("s4", spot ? spot.ok : null, !spot ? "Mets Spotify en pause s'il joue encore." : spot.ok ? "Spotify est en pause." : "Mets Spotify en pause à la main" + (spot.mod || spot.none ? "." : " (sur l'écran du bar, reconnecte Spotify pour que ça se fasse tout seul)."));
     else st("s4", tv ? true : null, tv ? "L'écran du bar est relié." : "J'attends l'écran du bar (ouvre tv.html là-bas).");
   }
   $("mfile").onchange = function () { if (this.files[0]) loadMix(this.files[0], true); this.value = ""; };
@@ -154,7 +155,8 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
       $("f").hidden = true; $("go").hidden = false; $("mix").hidden = false; $("m").textContent = "";
       db("readonly", function (s) { return s.get("mix"); }).then(function (f) { if (f && !buf) { $("mhelp").textContent = "Ton mix est déjà sur ce PC. Clique pour l'activer."; $("mwake").hidden = false; $("mpick").lastChild.textContent = "Changer de fichier"; } }).catch(function () {});
       link = new NYLink(k, function (ev, d) {
-        if (ev === "ping") { seenTv = performance.now(); if (running || buf) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
+        if (ev === "ping") { seenTv = performance.now(); if (!d.mix) oldTv = seenTv;   // a screen opened before the mix existed
+           if (running || buf) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
         else if (ev === "song") ear.newSong();
         else if (ev === "spot") { spot = d; mixStatus(); }
       });
