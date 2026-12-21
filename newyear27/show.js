@@ -270,7 +270,6 @@
   function rnd(seed, i) { var x = Math.imul((seed ^ Math.imul(i | 0, 374761393)) >>> 0, 668265263) >>> 0; x = Math.imul(x ^ (x >>> 13), 1274126177) >>> 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967296; }
   function shuffle(list, seed) { var a = list.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd(seed, i) * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
-  var SLOW = 4;   // number of beats for one step of the lights
   function Show(opt) {
     this.cv = opt.canvas; this.g = this.cv.getContext("2d"); this.ear = new Ear(); this.dj = opt.dj || null; this.lead = 75;   // ms: 30 to hear the attack + 45 for the picture to reach the TV
     this.seed = 1; this.cols = ["#ff8fb3", "#5fd3cf", "#ffcf6b"]; this.last = 0; this.lastN = -1e9; this.parts = []; this.kick = 0; this.party = 0; this.big = -1e9; this.free = 0; this.dtAvg = 16; this.force = null; this.lastSet = "";
@@ -298,19 +297,16 @@
     var n = Math.floor(b), p = b - n, fresh = n !== this.lastN; this.lastN = n;
     if (sync && fresh && !ear.isLink) { T.weigh(Math.floor(T.raw(now)), ear.hitRaw + 0.2); }
     this.kick *= Math.exp(-dt / 190);
-    // calm on purpose: the lights live on the bar (4 beats), they move and swell on the "1" only; Santa alone follows each beat
-    var sb = b / SLOW, sn = Math.floor(sb), sp = sb - sn, sfresh = sn !== this.lastS; this.lastS = sn;
-    var hit = (sync ? 0.3 + 0.45 * Math.min(1, sp * 12) * Math.exp(-sp * 2.4) * clamp(0.45 + ear.level * 0.75, 0, 1) : 0.3 + 0.12 * Math.sin(sb * 6.2832));
+    var strong = n % 4 === 0 ? 1 : 0.78, hit = sync ? Math.exp(-p * 3.4) * strong * clamp(0.45 + ear.level * 0.75, 0, 1) : heard && !ear.isLink ? ear.hitRaw : Math.exp(-p * 2.5) * 0.35;
     if (playing === false && !heard) hit *= 0.4;
     hit = clamp(Math.max(hit, this.kick), 0, 1);
-    if (heard && now - ear.dropAt < 40 && now - this.big > 25000) this.explode();
-    // the pattern changes every 8 bars (about 15 s), on the "1"
+    if (heard && now - ear.dropAt < 40 && now - this.big > 6000) this.explode();
+    // the pattern changes every 4 bars, on the "1"
     if (this.phrase0 == null || (fresh && Math.abs(n - this.phrase0) > 4096)) this.phrase0 = n - mod(n, 4);
-    var ph = Math.floor((n - this.phrase0) / 32), calm = heard ? (ear.quiet > 1200 || ear.level < 0.18) : false;
+    var ph = Math.floor((n - this.phrase0) / 16), calm = heard ? (ear.quiet > 1200 || ear.level < 0.18) : false;
     var boom = Math.max(0, now - this.big), set = calm && boom > 5000 ? this.soft : this.hot, name = this.force || (!sync && !this.party && ph % 3 === 2 ? this.soft[ph % 3] : set[mod(ph, set.length)]);
     this.name = name; this.sync = sync; this.calm = calm; this.b = b; this.n = n; this.p = p; this.hit = hit; this.phrase = ph;
-    this.beatHit = sync ? Math.exp(-p * 3) : 0;
-    this.draw(name, sb, sn, sp, hit, sfresh, boom, dt, calm);
+    this.draw(name, b, n, p, hit, fresh, boom, dt, calm);
     if (this.dj) this.dj.frame(now, sync ? b : null, sync ? T.period : 0, ph, fresh && mod(n, 4) === 0, calm, this.seed, boom < 60);
     return this;
   };
@@ -319,14 +315,14 @@
     if (this.dtAvg > 34 && W > 640) { this.cv.width = 640; this.cv.height = 360; this.dtAvg = 16; return; }   // slow computer: lighter drawing
     g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
     var on = ear.on(); if (on && ear.wave) { var m = 0; for (var i = 0; i < 1024; i += 8) m = Math.max(m, Math.abs(ear.wave[i])); this.peak = Math.max(m, (this.peak || 0.1) * 0.985); } else this.peak = 0.1;
-    var s = { g: g, W: W, H: H, u: u, b: SOFT[name] && name !== "snow" ? b * 2 : b, n: n, p: p, hit: hit, fresh: fresh, c: [c[k], c[(k + 1) % 3], c[(k + 2) % 3]], r: function (i) { return rnd(me.seed, i); }, v: this.seed + this.phrase, wave: on ? ear.wave : null, spec: on ? ear.bytes : null, peak: this.peak, sparks: function (x, y, q, col) { me.sparks(x, y, q, col); } };
+    var s = { g: g, W: W, H: H, u: u, b: b, n: n, p: p, hit: hit, fresh: fresh, c: [c[k], c[(k + 1) % 3], c[(k + 2) % 3]], r: function (i) { return rnd(me.seed, i); }, v: this.seed + this.phrase, wave: on ? ear.wave : null, spec: on ? ear.bytes : null, peak: this.peak, sparks: function (x, y, q, col) { me.sparks(x, y, q, col); } };
     // the room itself is lit from the left, then from the right
-    glow(s, n % 2 ? W : 0, H * 0.45, W * 0.42, s.c[n % 2], (calm ? 0.1 : 0.2) * hit);
+    glow(s, n % 2 ? W : 0, H * 0.45, W * 0.42, s.c[n % 2], (calm ? 0.12 : 0.34) * hit);
     (HOT[name] || SOFT[name])(s);
     if (boom < 7000) {   // drop: white burst, giant ring, sparks, lasers everywhere
       var f = Math.exp(-boom / 260), q = boom / 1000; if (boom < 60 && !this.fired) { this.fired = 1; for (i = 0; i < 6; i++) this.sparks(W * (i + 0.5) / 6, H + 4, 55, s.c[i % 3]); }
       if (boom > 100) this.fired = 0;
-      g.globalAlpha = 0.35 * f; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+      g.globalAlpha = 0.6 * f; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
       g.strokeStyle = s.c[0]; g.globalAlpha = Math.max(0, 1 - q); g.lineWidth = 26 * u * Math.max(0.05, 1 - q); g.beginPath(); g.arc(W / 2, H / 2, q * W * 0.75, 0, 6.2832); g.stroke();
       var al = clamp((7000 - boom) / 2500, 0, 1) * (0.25 + 0.75 * hit); for (i = 0; i < 12; i++) beam(s, i % 2 ? 0 : W, H * (i + 0.5) / 12, (i % 2 ? 0 : Math.PI) + Math.sin(b * Math.PI / 2 + i) * 0.5, W * 1.1, s.c[i % 3], al * 0.8);
     }

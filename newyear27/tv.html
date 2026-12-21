@@ -94,7 +94,7 @@ body.setup,body.mouse{cursor:auto}
 
 /* countdown + QR */
 .tv-count{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4vh 1.4vw 2vh;min-width:0}
-.clock{flex:1;min-width:0;text-align:center;color:var(--sun);text-shadow:0 0 3vh color-mix(in srgb,var(--c1) 55%,transparent),0 0 1.2vh rgba(255,207,107,.5);transform:scale(var(--pump,1));margin-bottom:6vh}
+.clock{flex:1;min-width:0;text-align:center;color:var(--sun);text-shadow:0 0 3vh color-mix(in srgb,var(--c1) 55%,transparent),0 0 1.2vh rgba(255,207,107,.5);margin-bottom:6vh}
 .clock small{display:block;color:var(--cream);font-size:3vh;letter-spacing:.12em;text-transform:uppercase;text-shadow:none}
 .clock strong{display:block;font-size:11vh;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .clock img{width:100%;max-width:28vw}
@@ -120,7 +120,7 @@ body.setup,body.mouse{cursor:auto}
 .toast.on{opacity:1}
 
 /* light show: each song gets its own scene (lasers, spots, disco ball...) */
-#fx{position:absolute;inset:0;z-index:0;opacity:.72;width:100%;height:100%;pointer-events:none}
+#fx{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}
 #fw{position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
 .beams i{transition:opacity 2s}
 body[data-scene=rays] .beams i{opacity:.42}
@@ -199,7 +199,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 </div>
 <button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
-<script src="/newyear27/show.js?v=4"></script>
+<script src="/newyear27/show.js?v=5"></script>
 <script src="/newyear27/link.js?v=1"></script>
 <script>
 (function () {
@@ -786,14 +786,14 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     show.frame(t, progress.playing);
     var ear = show.ear, on = ear.on() && ear.silent < 1500, hit = show.hit, i;
     for (i = 0; i < eqBars.length; i++) eqBars[i].style.transform = "scaleY(" + (on ? Math.max(0.04, Math.pow(ear.bytes[2 + Math.round(Math.pow(i / eqBars.length, 2) * 180)] / 255, 1.5)) : 0.06 + 0.25 * hit).toFixed(3) + ")";
-    // calm: nothing zooms on the beat. The polaroids sway slowly (8 beats), the light of the panels swells once per bar
-    var swing = Math.cos(Math.PI * show.b / 4) * (show.sync ? 1 : 0), drop = Math.exp(-Math.max(0, t - show.big) / 500), root = document.documentElement.style;
-    glowV += (hit - glowV) * 0.12;
-    $("vids").style.transform = "scale(" + (1 + drop * 0.03).toFixed(4) + ")";
-    $("slot0").style.transform = "rotate(" + (swing * 0.6).toFixed(3) + "deg)";
-    $("slot1").style.transform = "rotate(" + (-swing * 0.6).toFixed(3) + "deg)";
-    $("flash").style.opacity = (drop * 0.4).toFixed(3);
-    root.setProperty("--glow", Math.min(1, glowV * 0.7).toFixed(3)); root.setProperty("--pump", (1 + drop * 0.05).toFixed(4));
+    // the room moves with the beat: the picture punches, the polaroids swing left and right. The texts never zoom (asked by Louis)
+    var swing = Math.cos(Math.PI * show.b) * (show.sync ? 1 : 0), root = document.documentElement.style;
+    glowV += (hit - glowV) * 0.5;
+    $("vids").style.transform = "scale(" + (1 + hit * 0.022).toFixed(4) + ")";
+    $("slot0").style.transform = "rotate(" + (swing * 0.9).toFixed(3) + "deg)";
+    $("slot1").style.transform = "rotate(" + (-swing * 0.9).toFixed(3) + "deg)";
+    $("flash").style.opacity = (hit * (show.n % 4 === 0 ? 0.5 : 0.28)).toFixed(3);
+    root.setProperty("--glow", Math.min(1, glowV * 0.9).toFixed(3));
     drawFw(t);
   }
 
