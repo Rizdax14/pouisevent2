@@ -42,6 +42,7 @@ body.setup,body.mouse{cursor:auto}
 .queue b{display:block;font-size:2.2vh;line-height:1.15}
 .queue span{font-size:1.8vh;opacity:.8}
 .queue b,.queue span,.now b,.now span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:24vw}
+.stale{position:absolute;left:2.2vh;right:2.2vh;bottom:1vh;color:var(--pink);font-size:1.7vh}
 .connect{margin:auto;text-align:center;font-size:2.4vh;opacity:.85}
 
 /* lyrics */
@@ -195,8 +196,12 @@ body.setup,body.mouse{cursor:auto}
     sessionStorage.setItem("ny_pkce", v);
     location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({ response_type: "code", client_id: cid, scope: "user-read-currently-playing user-read-playback-state", redirect_uri: REDIRECT, code_challenge_method: "S256", code_challenge: ch });
   }
+  function fetchT(url, opt) {
+    var c = new AbortController(), tm = setTimeout(function () { c.abort(); }, 8000);
+    return fetch(url, Object.assign({ signal: c.signal }, opt || {})).catch(function (e) { throw new Error(e.name === "AbortError" ? "Spotify ne répond pas" : "pas de connexion internet"); }).finally(function () { clearTimeout(tm); });
+  }
   async function spToken(params) {
-    var r = await fetch("https://accounts.spotify.com/api/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
+    var r = await fetchT("https://accounts.spotify.com/api/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
     var j = await r.json();
     if (!r.ok) throw new Error(j.error_description || j.error || "Spotify");
     sp = { access: j.access_token, refresh: j.refresh_token || (sp && sp.refresh), until: Date.now() + (j.expires_in - 60) * 1000 };
@@ -208,17 +213,20 @@ body.setup,body.mouse{cursor:auto}
       try { await spToken({ grant_type: "refresh_token", refresh_token: sp.refresh, client_id: load(CID) }); }
       catch (e) { var other = load(SP, true); if (other && other.until > Date.now()) sp = other; else throw e; } // the other TV window may have refreshed it
     }
-    var r = await fetch("https://api.spotify.com/v1" + path, { headers: { Authorization: "Bearer " + sp.access } });
+    var r = await fetchT("https://api.spotify.com/v1" + path, { headers: { Authorization: "Bearer " + sp.access } });
     if (r.status === 204) return null;
+    if (r.status === 429) { var wait = Number(r.headers.get("Retry-After")) || 30; pauseUntil = Date.now() + wait * 1000; throw new Error("Spotify demande de ralentir, reprise dans " + wait + " s"); }
     if (r.status === 401) { sp.until = 0; throw new Error("connexion expirée, nouvel essai…"); }
     if (!r.ok) { var why = ""; try { var j = await r.json(); why = (j.error && (j.error.message || j.error)) || ""; } catch (e) {} throw new Error("erreur " + r.status + (why ? " : " + why : "")); }
     return r.json();
   }
   function cover(t, big) { var im = t.album && t.album.images || []; return (big ? im[0] : im[im.length - 1] || im[0] || {}).url || ""; }
   function artists(t) { return (t.artists || []).map(function (a) { return a.name; }).join(", "); }
-  var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null;
+  var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null, busy = false, pauseUntil = 0, lastOk = Date.now(), lastErr = "";
   async function pollSpotify() {
-    if (!sp) return;
+    // one request at a time, and a pause when Spotify asks to slow down
+    if (!sp || busy || Date.now() < pauseUntil) return;
+    busy = true;
     try {
       var now = await spGet("/me/player/currently-playing?additional_types=track");
       // some players answer "nothing" here while /me/player knows the song: ask it too
@@ -247,7 +255,18 @@ body.setup,body.mouse{cursor:auto}
         }
         renderMusic();
       } else spStatus = "";
-    } catch (e) { console.warn(e); spStatus = "Spotify : " + e.message; track = null; renderMusic(); renderLyrics(-2); }
+      lastOk = Date.now(); lastErr = ""; showStale();
+    } catch (e) {
+      console.warn(e); lastErr = e.message;
+      // a short hiccup keeps the song on screen; after 20 s without answer, say why
+      if (Date.now() - lastOk > 20000 || !track) { spStatus = "Spotify : " + e.message; track = null; renderMusic(); renderLyrics(-2); }
+      showStale();
+    } finally { busy = false; }
+  }
+  function showStale() {
+    var el = $("stale"); if (!el) { el = document.createElement("p"); el.id = "stale"; el.className = "stale"; $("music").appendChild(el); }
+    var s = Math.round((Date.now() - lastOk) / 1000);
+    el.textContent = lastErr && s > 8 ? "Spotify : pas de réponse depuis " + s + " s (" + lastErr + ")" : "";
   }
   function renderMusic() {
     var b = $("music-body");
@@ -342,7 +361,8 @@ body.setup,body.mouse{cursor:auto}
     var mt; document.addEventListener("mousemove", function () { document.body.classList.add("mouse"); clearTimeout(mt); mt = setTimeout(function () { document.body.classList.remove("mouse"); }, 3000); });
     tick(); setInterval(tick, 250);
     pollPhotos(); setInterval(pollPhotos, 6000); setInterval(function () { if (photos.length) nextPhoto(); }, 8000);
-    renderMusic(); pollSpotify(); setInterval(pollSpotify, 2500); requestAnimationFrame(frame);
+    renderMusic(); pollSpotify(); setInterval(pollSpotify, 3000);
+    setInterval(function () { if (sp) showStale(); }, 1000); requestAnimationFrame(frame);
   }
   async function start(k, cid) {
     key = k; $("m").textContent = "";
