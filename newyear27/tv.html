@@ -219,7 +219,8 @@ body.setup,body.mouse{cursor:auto}
       try { await spToken({ grant_type: "refresh_token", refresh_token: sp.refresh, client_id: load(CID) }); }
       catch (e) { var other = load(SP, true); if (other && other.until > Date.now()) sp = other; else throw e; } // the other TV window may have refreshed it
     }
-    var r = await fetchT("https://api.spotify.com/v1" + path, { headers: { Authorization: "Bearer " + sp.access } });
+    // a unique address each time: Spotify sometimes serves an old copy of the same request
+    var r = await fetchT("https://api.spotify.com/v1" + path + (path.indexOf("?") < 0 ? "?" : "&") + "_=" + Date.now(), { headers: { Authorization: "Bearer " + sp.access } });
     if (r.status === 204) return null;
     if (r.status === 429) { var wait = Number(r.headers.get("Retry-After")) || 30; pauseUntil = Date.now() + wait * 1000; throw new Error("Spotify demande de ralentir, reprise dans " + wait + " s"); }
     if (r.status === 401) { sp.until = 0; throw new Error("connexion expirée, nouvel essai…"); }
