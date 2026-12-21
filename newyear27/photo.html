@@ -97,6 +97,14 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function fmt(x) { return String(Math.round(x * 10) / 10).replace(".", ","); }
 
+  // if the page was zoomed in anyway (old version, accessibility zoom…), put it back to normal size
+  function unzoom() {
+    var vv = window.visualViewport, m = document.querySelector('meta[name=viewport]');
+    if (!vv || vv.scale < 1.01 || !m) return;
+    var c = m.content; m.content = c.replace("maximum-scale=1", "maximum-scale=1.01");
+    setTimeout(function () { m.content = c; }, 50);
+  }
+  unzoom(); if (window.visualViewport) visualViewport.addEventListener("resize", function () { setTimeout(unzoom, 300); });
   // no zooming of the page itself: only the camera zooms
   ["gesturestart", "gesturechange", "gestureend"].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }); });
   document.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
