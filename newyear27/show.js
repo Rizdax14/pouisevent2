@@ -112,11 +112,22 @@
     for (i = 0; i < 183; i++) { j = Math.min(27, Math.sqrt(Math.max(0, i - 2) / 180) * 28); b[i] += Math.round(((m.e[Math.floor(j)] || 0) - b[i]) * k); }
     this.bytes = b; this.hitRaw = 0;
   };
-  Ear.prototype.on = function () { return this.linked() || this.local(); };
+  // A mix known in advance (mix.js): nothing to guess, score(t) gives the exact beat. null = back to listening
+  Ear.prototype.follow = function (score) { this.score = score; };
+  Ear.prototype.stepScore = function (t) {
+    var me = this, T = this.sheet = this.sheet || new Tempo(), q = this.score(t), i, j; this.tempo = T; this.wave = null; this.isLink = true;
+    T.raw = function (x) { return me.score ? me.score(x - 30).b : 0; };   // -30: the show looks 75 ms ahead, 30 of them to hear the attack
+    T.locked = true; T.period = q.p * 1000; T.shift = 0; T.conf = 1; this.level = q.level; this.quiet = q.calm ? 5000 : 0; this.silent = 0; this.hitRaw = 0;
+    var b = this.farBytes = this.farBytes || new Uint8Array(512), f = Math.exp(-(q.b - Math.floor(q.b)) * 2.2), e = q.spec;
+    for (i = 0; i < 183; i++) { j = Math.min(27, Math.sqrt(Math.max(0, i - 2) / 180) * 28); b[i] += Math.round(((e ? e[Math.floor(j)] || 0 : 255 * q.level * (0.35 + 0.5 * f * Math.exp(-j / 14) + 0.22 * Math.sin(j * 1.7 + q.b * 1.3))) - b[i]) * 0.25); }
+    this.bytes = b;
+  };
+  Ear.prototype.on = function () { return !!this.score || this.linked() || this.local(); };
   Ear.prototype.local = function () { return !!(this.ctx && this.ctx.state === "running" && this.fast); };
   Ear.prototype.newSong = function () { var T = this.near; T.good = 0; T.locked = false; T.first = T.head; T.acc = [0, 0, 0, 0]; };
   Ear.prototype.stop = function () { this.fast = null; this.kind = ""; };
   Ear.prototype.step = function (t, dt) {
+    if (this.score) return this.stepScore(t);
     if (this.linked(t)) return this.stepLink(t, dt);
     if (this.isLink) { this.isLink = false; this.tempo = this.near; this.wave = this.nearWave || null; this.bytes = this.nearBytes || new Uint8Array(512); }   // the other PC is gone: back to our own ears
     if (!this.local()) return;

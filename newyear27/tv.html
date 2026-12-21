@@ -153,6 +153,11 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 @keyframes rise{from{transform:translateY(4vh);opacity:0}}
 /* last minute: a ring that empties, then 10 to 1 */
 .final{background:radial-gradient(circle,rgba(13,13,9,.5),rgba(13,13,9,.9) 70%)}
+/* the last ten seconds and midnight: only Santa, the lights and the big text */
+.wall .cell{transition:opacity .5s}
+body.show10 .wall .cell{opacity:0}
+.final.m10,.final.year{background:radial-gradient(circle,rgba(13,13,9,.42),rgba(13,13,9,.12) 75%)}
+.final.year img{filter:drop-shadow(0 0 3vh rgba(0,0,0,.8)) drop-shadow(0 0 7vh var(--c1))}
 .final .ring{position:absolute;width:82vh;height:82vh;transform:rotate(-90deg)}
 .final .ring circle{fill:none;stroke-width:1.5}
 .final .ring .tr{stroke:rgba(251,238,221,.12)}
@@ -199,7 +204,8 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 </div>
 <button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
-<script src="/newyear27/show.js?v=6"></script>
+<script src="/newyear27/show.js?v=7"></script>
+<script src="/newyear27/mix.js?v=1"></script>
 <script src="/newyear27/link.js?v=1"></script>
 <script>
 (function () {
@@ -357,7 +363,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     var v = b64url(crypto.getRandomValues(new Uint8Array(48)));
     var ch = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
     sessionStorage.setItem("ny_pkce", v);
-    location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({ response_type: "code", client_id: cid, scope: "user-read-currently-playing user-read-playback-state", redirect_uri: REDIRECT, code_challenge_method: "S256", code_challenge: ch });
+    location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({ response_type: "code", client_id: cid, scope: "user-read-currently-playing user-read-playback-state user-modify-playback-state", redirect_uri: REDIRECT, code_challenge_method: "S256", code_challenge: ch });
   }
   function fetchT(url, opt) {
     var c = new AbortController(), tm = setTimeout(function () { c.abort(); }, 8000);
@@ -372,7 +378,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     var r = await fetchT("https://accounts.spotify.com/api/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
     var j = await r.json();
     if (!r.ok) throw new Error(j.error_description || j.error || "Spotify");
-    sp = { access: j.access_token, refresh: j.refresh_token || (sp && sp.refresh), until: Date.now() + (j.expires_in - 60) * 1000 };
+    sp = { access: j.access_token, refresh: j.refresh_token || (sp && sp.refresh), until: Date.now() + (j.expires_in - 60) * 1000, mod: j.scope ? /modify-playback/.test(j.scope) : !!(sp && sp.mod) };
     store(SP, sp); return sp;
   }
   async function spGet(path) {
@@ -392,7 +398,14 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
   function cover(t, big) { var im = t.album && t.album.images || []; return (big ? im[0] : im[im.length - 1] || im[0] || {}).url || ""; }
   function artists(t) { return (t.artists || []).map(function (a) { return a.name; }).join(", "); }
   var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null, busy = false, whoText = "", rawMs = -1, pauseUntil = 0, lastOk = Date.now(), lastErr = "";
+  // pause or restart Spotify around the mix of midnight. true = done
+  async function spOrder(what) {
+    if (!sp) return false;
+    if (Date.now() > sp.until) try { await spToken({ grant_type: "refresh_token", refresh_token: sp.refresh, client_id: load(CID) }); } catch (e) {}
+    var r = await fetchT("https://api.spotify.com/v1/me/player/" + what, { method: "PUT", headers: { Authorization: "Bearer " + sp.access } }); return r.ok;
+  }
   async function pollSpotify() {
+    if (mix.on) return;   // the mix of midnight has its own songs
     // one request at a time, and a pause when Spotify asks to slow down
     // a poll stuck for more than 20 s is forgotten, so the screen can never freeze for good
     if (!sp || (busy && Date.now() - busy < 20000) || Date.now() < pauseUntil) return;
@@ -402,6 +415,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
       var now = await spGet("/me/player?additional_types=track");
       if (!now || !now.item) now = await spGet("/me/player/currently-playing?additional_types=track");
       if (!me) me = await spGet("/me");
+      if (mix.on) return;
       var who = [now && now.device ? (now.is_playing ? "Lecture sur « " : "En pause sur « ") + now.device.name + " »" : (now && !now.is_playing ? "En pause" : ""),
         me ? "compte « " + (me.display_name || me.id) + " »" : ""].filter(Boolean).join(" · ");
       whoText = who; var wEl = $("who"); if (wEl && wEl.textContent !== who) wEl.textContent = who;
@@ -428,6 +442,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
       if (changed || Date.now() - lastQueueAt > 15000) {
         lastQueueAt = Date.now();
         var qd = t ? await spGet("/me/player/queue") : null;
+        if (mix.on) return;
         var list = (qd && qd.queue || []).filter(function (x, k) { return x && x.type === "track" && !(k === 0 && t && x.id === t.id); }).slice(0, 3);
         queueHtml = list.map(function (x) { return '<li><img src="' + esc(cover(x)) + '" alt=""><div><b>' + esc(x.name) + "</b><span>" + esc(artists(x)) + "</span></div></li>"; }).join("");
       }
@@ -445,6 +460,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
       } else spStatus = "";
       lastOk = Date.now(); lastErr = ""; showStale();
     } catch (e) {
+      if (mix.on) return;
       console.warn(e); lastErr = e.message;
       // a short hiccup keeps the song on screen; after 20 s without answer, say why
       if (Date.now() - lastOk > 20000 || !track) { spStatus = "Spotify : " + e.message; track = null; renderMusic(); renderLyrics(-2); }
@@ -452,6 +468,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     } finally { if (busy === mine) busy = 0; }
   }
   function showStale() {
+    if (mix.on) lastOk = Date.now();
     var el = $("stale"); if (!el) { el = document.createElement("p"); el.id = "stale"; el.className = "stale"; $("music").appendChild(el); }
     var s = Math.round((Date.now() - lastOk) / 1000);
     el.textContent = (lastErr || s > 15) && s > 8 ? "Spotify : pas de réponse depuis " + s + " s" + (lastErr ? " (" + lastErr + ")" : "") : "";
@@ -520,7 +537,8 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
   }
   function frame() {
     var pos = progress.ms + (progress.playing ? Date.now() - progress.at : 0) + offset;
-    var pb = $("pbar"); if (pb) pb.style.width = Math.min(100, (pos / progress.dur) * 100) + "%";
+    if (mix.on) pos = mixFrame();
+    var pb = $("pbar"); if (pb) pb.style.width = (mix.on ? mix.part : Math.min(100, (pos / progress.dur) * 100)) + "%";
     if (track && lines.length) {
       var i = -1; while (i + 1 < lines.length && lines[i + 1].t <= pos) i++;
       if (builtFor !== track.id + ":" + lines.length) buildLyrics();
@@ -539,7 +557,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
   var KCOL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--sun)"];
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function tick() {
-    var left = MIDNIGHT - Date.now(), s = Math.ceil(left / 1000), cl = $("clock"), fin = $("final"), al = $("alert");
+    var left = mix.on ? NYMix.leftAt(mixPos()) * 1000 : MIDNIGHT - now(), s = Math.ceil(left / 1000), cl = $("clock"), fin = $("final"), al = $("alert");
     if (s > 0) {
       var d = Math.floor(s / 86400), t = d >= 1 ? d + " jour" + (d > 1 ? "s" : "") : pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60);
       if (cl.dataset.mode !== "count") { cl.dataset.mode = "count"; cl.innerHTML = "<small></small><strong></strong><div class=\"bar\"><i></i></div>"; lastClock = ""; }
@@ -556,13 +574,62 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     } else {
       if (cl.dataset.mode !== "year") { cl.dataset.mode = "year"; cl.innerHTML = '<img src="/newyear27/bonne-annee.webp" alt="Bonne année"><small>2027</small>'; }
       if (left > -60000 && fin.dataset.s !== "0") {
-        fin.dataset.s = "0"; fin.className = "final on"; fin.innerHTML = '<img src="/newyear27/bonne-annee.webp" alt="Bonne année 2027">';
-        confetti(); finalShownUntil = Date.now() + 20000; fwShowUntil = Date.now() + 60000; fwTailUntil = Date.now() + 600000;
+        fin.dataset.s = "0"; fin.className = "final year on"; document.body.classList.add("show10"); fin.innerHTML = '<img src="/newyear27/bonne-annee.webp" alt="Bonne année 2027">';
+        confetti(); finalShownUntil = Date.now() + (mix.on ? Math.max(0, NYMix.MIX.drop - mixPos()) * 1000 : 20000); fwShowUntil = Date.now() + 60000; fwTailUntil = Date.now() + 600000;
         for (var k = 0; k < 7; k++) setTimeout(rocket, k * 180); ring(innerWidth / 2, innerHeight / 2, 1); boost = 1; pulse(1);
       }
-      if (Date.now() > finalShownUntil) fin.classList.remove("on");
+      if (Date.now() > finalShownUntil) { fin.classList.remove("on"); document.body.classList.remove("show10"); }
     }
   }
+  // ══ The mix of midnight (mix.js): son.html plays the file, the screen follows its position to the hundredth ══
+  var clock = new NYMix.Clock(), mix = { on: false, at: 0, part: 0, plan: null, words: {}, key: "", last: 0, s: null, spec: null, paused: false };
+  function now() { return clock.now(); }
+  function mixPos() { return (performance.now() - mix.at) / 1000; }
+  function mixStart(at, real) {
+    if (!mix.on) {
+      mix.on = true; mix.key = ""; mix.s = null; mix.last = (performance.now() - at) / 1000; resetClock(); mix.back = progress.playing;
+      if (sp) spOrder("pause").then(function (ok) { mix.paused = ok; link && link.send("spot", { ok: ok || !mix.back, mod: !!sp.mod }); }, function () { link && link.send("spot", { ok: false, mod: !!sp.mod }); });
+      else if (link) link.send("spot", { ok: false, none: true });
+      show.ear.follow(function (t) { var p = (t - mix.at) / 1000, q = NYMix.beatAt(p); q.level = NYMix.levelAt(p); q.calm = NYMix.calmAt(p); q.spec = mix.spec && performance.now() - mix.specAt < 1200 ? mix.spec : null; return q; });
+    }
+    mix.real = real; mix.at = at;
+  }
+  function mixStop() {
+    if (!mix.on) return;
+    mix.on = false; mix.spec = null; show.ear.follow(null); track = null; lines = []; lyricsFor = null; queueHtml = ""; lastQueueAt = 0; progress.playing = false; spStatus = ""; renderMusic(); renderLyrics(-2);
+    if (!mix.real) resetClock();   // rehearsal: back to the real countdown
+    if (mix.paused && mix.back) spOrder("play").catch(function () {});
+    mix.paused = false; tick(); setTimeout(pollSpotify, 1500);
+  }
+  function resetClock() { var f = $("final"); f.className = "final"; f.innerHTML = ""; document.body.classList.remove("show10"); f.dataset.s = ""; $("alert").dataset.m = ""; finalShownUntil = fwShowUntil = fwTailUntil = 0; }
+  function mixSong(id) {
+    var M = NYMix.MIX, S = M.songs, ids = Object.keys(S), s = S[id], segs = NYMix.SEGS.filter(function (x) { return x.s === id; });
+    mix.key = id; mix.from = segs[0].a; mix.to = Math.min(M.over, segs[segs.length - 1].end);
+    track = { id: "mix-" + id, name: s.name, artists: [{ name: s.by }], album: { images: [{ url: s.art }] } }; lines = mix.words[id] || []; lyricsFor = track.id; whoText = "Le mix du Nouvel An";
+    queueHtml = ids.slice(ids.indexOf(id) + 1).slice(0, 3).map(function (k) { return '<li><img src="' + esc(S[k].art) + '" alt=""><div><b>' + esc(S[k].name) + "</b><span>" + esc(S[k].by) + "</span></div></li>"; }).join("");
+    renderMusic(); renderLyrics(-2); if (s.cols) { setColors(s.cols); document.documentElement.style.setProperty("--bgb", ".84"); } else paletteFrom(s.art); newScene(track.id); pulse(1);
+  }
+  // called on each image: the song, the big moments, the countdown. Gives the position in ms for the lyrics
+  function mixFrame() {
+    var p = mixPos(), M = NYMix.MIX; if (p >= M.over) { mixStop(); return 0; }
+    var id = NYMix.segAt(p).s; if (id !== mix.key) mixSong(id);
+    mix.part = Math.max(0, Math.min(100, (p - mix.from) / (mix.to - mix.from) * 100)); progress = { ms: p * 1000, at: Date.now(), playing: true, dur: M.len * 1000 };
+    if (p > mix.last && p - mix.last < 1.5) M.drops.forEach(function (d) {
+      if (d <= mix.last || d > p) return; boost = 1;
+      if (d === M.drop) { finalShownUntil = 0; tick(); confetti(); fwShowUntil = Date.now() + 45000; for (var k = 0; k < 9; k++) setTimeout(rocket, k * 160); ring(innerWidth / 2, innerHeight / 2, 1); }
+    });
+    mix.last = p;
+    var s = Math.ceil(NYMix.leftAt(p)); if (s !== mix.s) { mix.s = s; tick(); }   // the numbers change right on time, not at the next quarter of a second
+    return p * 1000;
+  }
+  function mixMessage(d, off) {
+    if (d.s === "ready") mix.plan = d.start;
+    else if (d.s === "play") { if (off == null) return; mix.plan = d.start || null; if (d.e) { mix.spec = d.e; mix.specAt = performance.now(); } var at = d.at + off + (d.late || 0); if (performance.now() - at > NYMix.MIX.over * 1000) return; if (mix.on && Math.abs(at - mix.at) < 60) mix.at += (at - mix.at) * 0.3; else mixStart(at, !!d.start); }
+    else if (d.s === "stop") { mix.plan = null; mixStop(); }
+  }
+  // no news from the other PC at the time of the mix (wifi cut): the screen starts it alone, both know the hour
+  setInterval(function () { if (!mix.on && mix.plan) { var p = (now() - mix.plan) / 1000; if (p >= 0 && p < NYMix.MIX.over) mixStart(performance.now() - p * 1000, true); else if (p >= NYMix.MIX.over) mix.plan = null; } }, 100);
+
   function announce(big, small) {
     var al = $("alert"); al.innerHTML = "<b>" + big + "</b><small>" + small + "</small>"; al.classList.add("on");
     alertUntil = Date.now() + 6500; boost = 1; pulse(1); ring(innerWidth / 2, innerHeight / 2, 0);
@@ -576,7 +643,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
       fin.querySelector(".pg").style.strokeDashoffset = (289 * (1 - s / 60)).toFixed(1);
       pulse(0.5);
     } else {
-      fin.className = "final on m10"; void fin.offsetWidth; fin.classList.add("shk");
+      fin.className = "final on m10"; document.body.classList.add("show10"); void fin.offsetWidth; fin.classList.add("shk");
       fin.innerHTML = '<span style="--k:' + KCOL[s % 4] + '">' + s + "</span>";
       ring(innerWidth / 2, innerHeight / 2, 1); boost = 1; pulse(1);
       if (s <= 3) rocket();
@@ -616,6 +683,9 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
       if (ev === "pong" && d.id === me8) {   // difference between the two clocks: the quickest round trips tell it best
         pings.push({ rtt: now - d.a, off: (now + d.a) / 2 - d.b, pc: d.pc, at: now }); pings = pings.filter(function (x) { return x.pc === d.pc && now - x.at < 90000; });
         var s = pings.slice().sort(function (x, y) { return x.rtt - y.rtt; }).slice(0, 3); clockOff = { pc: d.pc, off: s.reduce(function (t, x) { return t + x.off; }, 0) / s.length };
+      } else if (ev === "mix") {
+        if (!clockOff || clockOff.pc !== d.pc) ping();
+        mixMessage(d, clockOff && clockOff.pc === d.pc ? clockOff.off : null);
       } else if (ev === "beat") {
         if (!clockOff || clockOff.pc !== d.pc) { ping(); return; }
         show.ear.remote(d, clockOff.off + (d.late || 0), now);
@@ -629,7 +699,7 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     var ink = ["sun", "white", "c1", "grad", "c2", "sun"][(h >>> 4) % 6]; if (ink === b.ink) ink = ink === "sun" ? "white" : "sun"; b.ink = ink;
     b.type = ["bold", "italic", "caps", "bold"][(h >>> 8) % 4];
   }
-  if (q.get("demo")) window.nyShow = show;
+  if (q.get("demo") || q.has("mix")) { window.nyShow = show; window.nyMix = mix; }
 
   // ══ Fireworks (announcements, last seconds, midnight) ══
   var fw = $("fw"), fwg = fw.getContext("2d"), parts = [], rings = [];
@@ -770,11 +840,11 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
   $("hear").onclick = startSystem;
   // the button stays 25 s, then hides (never over the party); moving the mouse brings it back
   function hearing() {
-    var ear = show.ear, ok = ear.linked() || ear.kind === "system" && ear.on() && !(ear.silent > 8000 && progress.playing), b = $("hear"), bpm = show.bpm();
+    var ear = show.ear, ok = mix.on || ear.linked() || ear.kind === "system" && ear.on() && !(ear.silent > 8000 && progress.playing), b = $("hear"), bpm = show.bpm();
     if (!hearUntil) hearUntil = Date.now() + 25000;
     var html = ear.kind === "system" ? "Je n'entends plus la musique<small>Clique pour redonner le son de l'ordi</small>" : "Caler l'écran sur la musique<small>Sur le PC qui joue Spotify, ouvre leverculsec.com/son<br>(si c'est ce PC-ci, clique)</small>";
     if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
-    b.hidden = ok || Math.abs(MIDNIGHT - Date.now()) < 120000 || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !(Date.now() < hearUntil || document.body.classList.contains("mouse"));
+    b.hidden = ok || Math.abs(MIDNIGHT - now()) < 300000 || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !(Date.now() < hearUntil || document.body.classList.contains("mouse"));
     $("bpm").textContent = bpm ? "· " + bpm + " BPM" : "";
   }
   function buildEq() { var h = ""; for (var i = 0; i < 28; i++) h += "<i></i>"; $("eq").innerHTML = h; eqBars = Array.prototype.slice.call($("eq").children); }
@@ -812,6 +882,8 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     pollPhotos(); setInterval(pollPhotos, 6000); restartRotation();
     renderMusic(); pollSpotify(); setInterval(pollSpotify, 3000);
     setInterval(function () { if (sp) showStale(); }, 1000); requestAnimationFrame(frame);
+    clock.keep(); NYMix.loadLyrics().then(function (w) { mix.words = w; if (mix.on) mix.key = ""; }); Object.keys(NYMix.MIX.songs).forEach(function (k) { var im = mix["im" + k] = new Image(); im.crossOrigin = "anonymous"; im.src = NYMix.MIX.songs[k].art; });
+    if (q.has("mix")) mixStart(performance.now() - (Number(q.get("mix")) || 0) * 1000, false);   // ?mix=250 : see the mix from its 250th second, without sound
     startLink(); newScene("start"); buildEq(); dj.start(); if (load(MIC) !== "0") { startMic(); setInterval(hearing, 500); } requestAnimationFrame(ambiance);
   }
   async function start(k, cid) {
@@ -819,7 +891,8 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
     try { await api("photos"); } catch (e) { $("m").textContent = e.status === 401 ? "Clé incorrecte." : "Pas de connexion. Réessaie."; return; }
     store(KEY, k);
     if (cid && cid !== load(CID)) { store(CID, cid); store(SP, null); sp = null; }
-    if (load(CID) && !sp) return spLogin(load(CID));
+    // a connection made before the mix existed cannot pause Spotify: ask once more
+    if (load(CID) && (!sp || (!sp.mod && !sessionStorage.getItem("ny_asked")))) { try { sessionStorage.setItem("ny_asked", "1"); } catch (e) {} return spLogin(load(CID)); }
     run();
   }
   (async function () {

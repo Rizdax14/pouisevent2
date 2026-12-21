@@ -154,3 +154,15 @@ test("photo purge: cron secret required, nothing erased before 31 January 2027",
   assert.strictEqual((await run(photos.purge, { method: "GET", headers: { authorization: "Bearer cron-secret-1234567890" } })).body.purged, 1);
   assert.strictEqual(calls, 3);
 });
+
+test("mix de minuit : temps toujours croissants, chrono et minuit au bon endroit", () => {
+  const m = require("./newyear27/mix.js");
+  let last = -1;
+  for (let t = 0; t < m.MIX.over; t += 0.02) { const b = m.beatAt(t); assert.ok(b.b >= last, "recul à " + t); assert.ok(b.p > 0.4 && b.p < 0.52); last = b.b; }
+  assert.equal(Math.ceil(m.leftAt(272.07)), 11);
+  assert.equal(Math.ceil(m.leftAt(272.09)), 10);   // the countdown clip shows its "10" at 4:32
+  assert.equal(Math.ceil(m.leftAt(281.1)), 1);
+  assert.ok(m.leftAt(281.17) < 0);
+  for (const d of [59.39, 126.45, 435.8, 510.24]) { const b = m.beatAt(d).b, r = Math.abs(b / 4 - Math.round(b / 4)) * 4; assert.ok(r < 0.06, d + " n'est pas sur le 1 : " + r); }
+  assert.deepEqual(m.lines("gala", "[00:13.58] a\n[04:00.00] trop tard").map((l) => l.s), ["a"]);
+});

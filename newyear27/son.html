@@ -8,7 +8,7 @@
 ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 0}
 .st{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid rgba(251,238,221,.2);font-size:18px}.st i{flex:none;width:14px;height:14px;border-radius:50%;background:#8b8674}.st.ok i{background:#6fd08c}.st.ko i{background:#ff7a6b}
 .keep{margin-top:18px;font-size:17px;line-height:1.5}
-.fine{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px;font-size:16px}.fine span{flex:1 1 100%}.fine button{min-height:44px;padding:0 16px;border:1px solid rgba(251,238,221,.4);border-radius:8px;background:none;color:var(--cream);font:700 15px "Libre Bodoni",serif;cursor:pointer}</style>
+.fine{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px;font-size:16px}.fine span{flex:1 1 100%}.mix{margin-top:44px;padding-top:26px;border-top:1px solid rgba(251,238,221,.35)}.mix h2{font-size:24px;margin-bottom:8px}.mix p{font-size:17px;line-height:1.5}.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.row button,.pick{min-height:44px;padding:0 16px;border:1px solid rgba(251,238,221,.4);border-radius:8px;background:none;color:var(--cream);font:700 15px "Libre Bodoni",serif;cursor:pointer}.pick{display:inline-flex;align-items:center;margin-top:14px}.pick input{position:absolute;width:1px;height:1px;opacity:0}.pick:focus-within,.row button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}#mstop{border-color:#ff7a6b}.mix .big{margin:16px 0 4px;color:var(--sun);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}.mix .btn{margin-top:14px.fine button{min-height:44px;padding:0 16px;border:1px solid rgba(251,238,221,.4);border-radius:8px;background:none;color:var(--cream);font:700 15px "Libre Bodoni",serif;cursor:pointer}</style>
 </head>
 <body>
 <main>
@@ -26,8 +26,22 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
     <p class="keep"><b>Laisse cette page ouverte.</b> Tu peux la réduire et utiliser Spotify normalement. En bas de l'écran, ne clique pas sur « Arrêter le partage ». Seul le rythme est envoyé, ni le son ni l'image.</p>
     <div class="fine"><span>Les mouvements ne tombent pas pile sur la musique ? <b id="late"></b></span><button type="button" data-d="-20">Ils arrivent trop tard</button><button type="button" data-d="20">Ils arrivent trop tôt</button></div>
   </section>
+  <section id="mix" class="mix" hidden>
+    <h2>Le mix de minuit</h2>
+    <p id="mhelp">Choisis le fichier « MIX NEW YEAR 27 EN SAH.mp3 » sur ce PC. Il reste ici, il n'est pas envoyé sur internet.</p>
+    <label class="pick" id="mpick"><input id="mfile" type="file" accept="audio/*">Choisir le fichier</label>
+    <button class="btn" id="mwake" type="button" hidden>Activer le mix</button>
+    <div id="mready" hidden>
+      <p class="big" id="mbig"></p>
+      <div class="st" id="s3"><i></i><span></span></div>
+      <div class="st" id="s4"><i></i><span></span></div>
+      <div class="row" id="mtry"><button type="button" data-from="0">Répéter depuis le début</button><button type="button" data-from="250">Répéter le passage de minuit</button></div>
+      <div class="row"><button type="button" id="mstop" hidden>Arrêter le mix</button><button type="button" id="mback" hidden>Reprendre le mix là où il devrait être</button></div>
+    </div>
+  </section>
 </main>
-<script src="/newyear27/show.js?v=6"></script>
+<script src="/newyear27/show.js?v=7"></script>
+<script src="/newyear27/mix.js?v=1"></script>
 <script src="/newyear27/link.js?v=1"></script>
 <script>
 (function () {
@@ -42,7 +56,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
     var t = performance.now(), dt = t - last; if (dt < 6) return; last = t; dt = Math.min(dt, 100);
     ear.step(t, dt);
     var T = ear.tempo, n = Math.floor(T.raw(t)); if (T.locked && n !== lastN) { lastN = n; T.weigh(n, ear.hitRaw + 0.2); }
-    if (t - sentAt > 200) { sentAt = t; var m = ear.pack(t); m.pc = pc; m.late = late; link.send("beat", m); }
+    if (t - sentAt > 200 && !playing) { sentAt = t; var m = ear.pack(t); m.pc = pc; m.late = late; link.send("beat", m); }
   }
   function status() {
     if (!running) return;
@@ -53,28 +67,96 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
   async function listen() {
     $("m").textContent = "";
     try {
-      if (!ctx) ctx = new AudioContext({ latencyHint: "interactive" }); ctx.resume();
       var s = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "monitor", frameRate: 1, width: 320, height: 180 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: "include", monitorTypeSurfaces: "include" });
+      await engine();
       if (!s.getAudioTracks().length) { s.getTracks().forEach(function (t) { t.stop(); }); $("m").textContent = "Il manque le son. Recommence et active « Partager avec l'audio du système »."; return; }
-      if (!ctx.ny) {
-        var src = "registerProcessor('tic',class extends AudioWorkletProcessor{process(){if(++this.n%4===0)this.port.postMessage(0);return true}constructor(){super();this.n=0}})";
-        await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
-        ctx.ny = new AudioWorkletNode(ctx, "tic"); ctx.ny.port.onmessage = function () { if (running) step(); }; ctx.ny.connect(ctx.destination);   // it outputs silence
-      }
       ear.listen(ctx, s, "system"); running = true; $("go").hidden = true; $("live").hidden = false; showLate(); status();
       s.getAudioTracks()[0].onended = function () { running = false; $("live").hidden = true; $("go").hidden = false; $("m").textContent = "Le partage s'est arrêté. Reclique sur le bouton."; };
     } catch (e) { $("m").textContent = e.name === "NotAllowedError" ? "Partage annulé. Reclique sur le bouton." : "Ça ne marche pas ici (" + e.message + "). Utilise Chrome ou Edge sur un PC Windows."; }
   }
+  // the audio engine of the page, shared by the listening and the mix
+  async function engine() {
+      if (!ctx) ctx = new AudioContext({ latencyHint: "interactive" }); ctx.resume();
+      if (!ctx.ny) {
+        var src = "registerProcessor('tic',class extends AudioWorkletProcessor{process(){if(++this.n%4===0)this.port.postMessage(0);return true}constructor(){super();this.n=0}})";
+        await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        ctx.ny = new AudioWorkletNode(ctx, "tic"); ctx.ny.port.onmessage = function () { if (running) step(); mixTick(); }; ctx.ny.connect(ctx.destination);   // it outputs silence
+      }
+  }
+
+  // ══ The mix of midnight: the file stays on this PC (browser storage), and starts alone so that its midnight is the real one ══
+  var Q = new URLSearchParams(location.search), M = NYMix.MIX, clock = new NYMix.Clock().keep(), buf = null, playing = null, mixAt = 0, spec = null, spot = null, over = false, saidAt = 0;
+  // ?minuit=60 : for a test, midnight in 60 seconds
+  var MIDNIGHT = Q.get("minuit") ? Date.now() + Number(Q.get("minuit")) * 1000 : Date.parse("2027-01-01T00:00:00+01:00"), START = MIDNIGHT - M.zero * 1000;
+  function db(mode, fn) {
+    return new Promise(function (ok, ko) {
+      var r = indexedDB.open("ny_mix", 1); r.onupgradeneeded = function () { r.result.createObjectStore("f"); }; r.onerror = function () { ko(r.error); };
+      r.onsuccess = function () { var t = r.result.transaction("f", mode), q = fn(t.objectStore("f")); t.oncomplete = function () { r.result.close(); ok(q.result); }; t.onerror = t.onabort = function () { r.result.close(); ko(t.error); }; };
+    });
+  }
+  async function loadMix(file, fresh) {
+    $("m").textContent = ""; $("mhelp").textContent = "Je prépare le mix…"; $("mwake").hidden = true;
+    try {
+      await engine(); var b = await ctx.decodeAudioData(await file.arrayBuffer());
+      if (Math.abs(b.duration - M.len) > 1) throw new Error("Ce n'est pas le bon fichier : il dure " + Math.floor(b.duration / 60) + " min " + Math.round(b.duration % 60) + " s au lieu de 9 min 50 s. Si tu as modifié le mix, il faut refaire le calage de l'écran.");
+      buf = b; if (fresh) db("readwrite", function (s) { return s.put(file, "mix"); }).catch(function () {});
+      $("mhelp").textContent = "Ton mix est prêt. Il part tout seul " + (START - clock.now() > 43200000 ? "le 31 décembre " : "") + "à " + new Date(START).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris" }) + ", pour que son minuit tombe pile à minuit."; $("mready").hidden = false; $("mpick").lastChild.textContent = "Changer de fichier"; mixStatus();
+    } catch (e) { $("mhelp").textContent = e.name === "EncodingError" ? "Ce fichier n'est pas un son que je sais lire." : e.message; }
+  }
+  // from = second of the mix, in = seconds to wait before it starts
+  function play(from, wait, real) {
+    stop(true); var s = ctx.createBufferSource(), an = ctx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.7; s.buffer = buf; s.connect(an); an.connect(ctx.destination);
+    var t0 = ctx.currentTime + wait; s.start(t0, from); playing = { src: s, an: an, t0: t0, from: from, real: real, bytes: new Uint8Array(512) }; spot = null; mixAt = 0; sentAt = 0;
+    s.onended = function () { if (playing && playing.src === s) { playing = null; if (real) over = true; link.send("mix", { s: "stop" }); mixStatus(); } };
+    mixStatus();
+  }
+  function stop(quiet) { if (!playing) return; var p = playing; playing = null; p.src.onended = null; try { p.src.stop(); } catch (e) {} if (!quiet) { if (p.real) over = true; link.send("mix", { s: "stop" }); } mixStatus(); }
+  // when (clock of this page, ms) the first second of the mix came out of the speakers
+  function zeroOf(p) {
+    var o = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null, now = performance.now(), a = now - (ctx.currentTime - (ctx.outputLatency || 0) - p.t0 + p.from) * 1000;
+    if (o && o.performanceTime > 0 && now - o.performanceTime < 500) { var c = o.performanceTime - (o.contextTime - p.t0 + p.from) * 1000; if (Math.abs(c - a) < 400) return c; }
+    return a;
+  }
+  function mixTick() {
+    if (!buf || !link) return; var t = performance.now();
+    if (!playing && !over) {   // the hour: planned 20 s ahead on the audio clock, or taken on the way if the page was opened late
+      var d = (START - clock.now()) / 1000; if (d < 20 && d > 0) play(0, d, true); else if (d <= 0 && -d < M.over) play(-d, 0, true);
+    } else if (playing && !playing.real && !over && START - clock.now() < 20000 && START > clock.now()) stop();   // a rehearsal never blocks the real one
+    var p = playing;
+    if (p && ctx.currentTime >= p.t0) {
+      if (t - sentAt < 400) return; sentAt = t; var z = zeroOf(p); mixAt = mixAt ? mixAt + (z - mixAt) * 0.25 : z;
+      p.an.getByteFrequencyData(p.bytes); var e = []; for (var i = 0; i < 28; i++) e.push(p.bytes[2 + Math.round(Math.pow(i / 28, 2) * 180)]);
+      link.send("mix", { s: "play", at: Math.round(mixAt * 10) / 10, late: late, pc: pc, start: p.real ? START : 0, e: e });
+    } else if (t - saidAt > 4000 && !over) { saidAt = t; link.send("mix", { s: "ready", start: START, pc: pc }); }
+  }
+  function mmss(s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), x = function (n) { return (n < 10 ? "0" : "") + n; }; return (h ? h + " h " : "") + (h ? x(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + " min " + x(s % 60) + " s"; }
+  function mixStatus() {
+    if (!buf) return; var p = playing, on = p && ctx.currentTime >= p.t0, wait = (START - clock.now()) / 1000, tv = performance.now() - seenTv < 12000, asleep = ctx.state !== "running";
+    $("mwake").hidden = !asleep; $("mstop").hidden = !p; $("mback").hidden = !(over && !p && wait < 0 && wait > -M.over); $("mtry").hidden = !!p || (wait < 60 && wait > -M.over); $("mpick").hidden = !!p;
+    $("mbig").textContent = on ? (p.real ? "" : "Répétition : ") + mmss(ctx.currentTime - p.t0 + p.from) : over || wait < -M.over ? "Mix terminé" : wait > 86400 ? "Départ dans " + Math.floor(wait / 86400) + " j " + Math.floor(wait % 86400 / 3600) + " h" : "Départ dans " + mmss(wait);
+    st("s3", asleep ? false : clock.ok ? true : null, asleep ? "Clique sur « Activer le mix » pour qu'il puisse partir tout seul." : clock.ok ? "Prêt, à l'heure exacte. Laisse cette page ouverte." : "Je vérifie l'heure exacte…");
+    if (on) st("s4", spot ? spot.ok : null, !spot ? "Mets Spotify en pause s'il joue encore." : spot.ok ? "Spotify est en pause." : "Mets Spotify en pause à la main" + (spot.mod || spot.none ? "." : " (sur l'écran du bar, reconnecte Spotify pour que ça se fasse tout seul)."));
+    else st("s4", tv ? true : null, tv ? "L'écran du bar est relié." : "J'attends l'écran du bar (ouvre tv.html là-bas).");
+  }
+  $("mfile").onchange = function () { if (this.files[0]) loadMix(this.files[0], true); this.value = ""; };
+  $("mwake").onclick = function () { if (buf) ctx.resume().then(mixStatus); else db("readonly", function (s) { return s.get("mix"); }).then(function (f) { if (f) loadMix(f); }); };
+  $("mstop").onclick = function () { stop(); };
+  $("mback").onclick = function () { ctx.resume(); over = false; mixTick(); };
+  document.querySelectorAll("[data-from]").forEach(function (b) { b.onclick = function () { ctx.resume(); play(Number(b.dataset.from), 0.1, false); }; });
+  addEventListener("pagehide", function () { if (buf && link) link.send("mix", { s: "stop" }); });
+  setInterval(function () { mixTick(); mixStatus(); }, 500);
   $("b").onclick = listen;
-  addEventListener("beforeunload", function (e) { if (running) e.preventDefault(); });   // avoids closing it by mistake during the party
+  addEventListener("beforeunload", function (e) { if (running || buf) e.preventDefault(); });   // avoids closing it by mistake during the party
   function start(k) {
     fetch("/api/newyear/photos", { headers: { "x-insta-admin-key": k }, cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(r.status === 401 ? "Clé incorrecte." : "Pas de connexion. Réessaie.");
       try { localStorage.setItem(STORE, k); } catch (e) {}
-      $("f").hidden = true; $("go").hidden = false; $("m").textContent = "";
+      $("f").hidden = true; $("go").hidden = false; $("mix").hidden = false; $("m").textContent = "";
+      db("readonly", function (s) { return s.get("mix"); }).then(function (f) { if (f && !buf) { $("mhelp").textContent = "Ton mix est déjà sur ce PC. Clique pour l'activer."; $("mwake").hidden = false; $("mpick").lastChild.textContent = "Changer de fichier"; } }).catch(function () {});
       link = new NYLink(k, function (ev, d) {
-        if (ev === "ping") { seenTv = performance.now(); if (running) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
+        if (ev === "ping") { seenTv = performance.now(); if (running || buf) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
         else if (ev === "song") ear.newSong();
+        else if (ev === "spot") { spot = d; mixStatus(); }
       });
       setInterval(status, 500);
     }).catch(function (e) { $("m").textContent = e.message; });
@@ -82,7 +164,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
   $("f").onsubmit = function (e) { e.preventDefault(); start($("k").value.trim()); };
   var saved = null; try { saved = localStorage.getItem(STORE); } catch (e) {}
   if (saved) { $("k").value = saved; start(saved); }
-  if (new URLSearchParams(location.search).has("test")) window.nySon = { ear: ear };
+  if (new URLSearchParams(location.search).has("test")) window.nySon = { ear: ear, clock: clock, get playing() { return playing; }, get ctx() { return ctx; }, zero: zeroOf };
 })();
 </script>
 </body>
