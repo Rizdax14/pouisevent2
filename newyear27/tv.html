@@ -17,18 +17,21 @@ body.setup,body.mouse{cursor:auto}
 .label{position:absolute;left:2vh;top:1.4vh;z-index:2;color:var(--lagoon);font:italic 400 2.2vh/1 "Libre Bodoni",serif}
 
 /* photos */
-.tv-photo{padding-right:25vh;display:flex;align-items:center;justify-content:center}
+/* two polaroids in Instagram post format (4:5), the logo and the QR code between them */
+.tv-photo{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 1vw}
+.slot{position:relative;height:100%;display:flex;align-items:center;justify-content:center}
+.mid{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:3vh;width:26vh}
 .card{position:absolute;display:flex;flex-direction:column;align-items:center;padding:1vh 1vh 0;background:var(--cream);box-shadow:0 2vh 5vh rgba(0,0,0,.55);opacity:0;transform:scale(.94) rotate(var(--r));transition:opacity .9s,transform 1.2s cubic-bezier(.2,.8,.2,1)}
 .card.on{opacity:1;transform:scale(1) rotate(var(--r))}
-.card img{display:block;max-width:40vw;max-height:44vh;object-fit:contain}
+.card img,.card .ph{display:block;width:33.6vh;height:42vh;object-fit:cover}
+.card .ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;padding:3vh;background:#2e2f23;color:var(--cream);text-align:center;font:italic 400 2.6vh/1.3 "Libre Bodoni",serif}
+.card .ph b{color:var(--sun);font-style:normal;font-size:3.4vh}
 .card p{height:5.6vh;display:flex;align-items:center;color:var(--night);font:italic 400 2.8vh/1 "Libre Bodoni",serif}
 .card .new{position:absolute;top:-2vh;right:-1.4vw;padding:.7vh 1.2vw;border-radius:5vh;background:var(--pink);color:var(--night);font:700 1.9vh/1 "Libre Bodoni",serif;letter-spacing:.08em;text-transform:uppercase;transform:rotate(4deg)}
-.empty{text-align:center;font:400 3.6vh/1.3 "Libre Bodoni",serif}
-.empty b{display:block;color:var(--sun);font-size:5.4vh}
 
 /* playlist */
 .music{display:flex;flex-direction:column;padding:5vh 2.2vh 2vh}
-.logo{position:absolute;left:1.6vw;top:2vh;z-index:3;width:12vw;opacity:.95}
+.logo{width:100%;opacity:.95}
 .now{display:flex;gap:1.6vh;align-items:center;margin-top:1.4vh}
 .now img{width:15vh;height:15vh;border-radius:1vh;object-fit:cover;box-shadow:0 1vh 3vh rgba(0,0,0,.5)}
 .now b{display:block;font-size:3.4vh;line-height:1.1;color:var(--sun)}
@@ -65,7 +68,7 @@ body.setup,body.mouse{cursor:auto}
 .clock small{display:block;color:var(--cream);font-size:3vh;letter-spacing:.12em;text-transform:uppercase;text-shadow:none}
 .clock strong{display:block;font-size:11vh;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .clock img{width:100%;max-width:28vw}
-.qr{position:absolute;right:2vh;top:50%;z-index:3;transform:translateY(-50%) rotate(2deg);width:21vh;padding:1.2vh 1.2vh 1vh;border-radius:1.4vh;background:var(--cream);color:var(--night);text-align:center;font:700 1.7vh/1.2 "Libre Bodoni",serif}
+.qr{transform:rotate(2deg);width:21vh;padding:1.2vh 1.2vh 1vh;border-radius:1.4vh;background:var(--cream);color:var(--night);text-align:center;font:700 1.7vh/1.2 "Libre Bodoni",serif}
 .qr img{display:block;width:18.6vh;height:18.6vh;image-rendering:pixelated}
 .qr b{display:block;margin-top:.6vh;font-size:2.1vh}
 
@@ -87,9 +90,10 @@ body.setup,body.mouse{cursor:auto}
 </head>
 <body class="setup">
 <div class="wall">
-  <section class="cell tv-photo" id="stage"><div class="sparks" id="sparks"></div><img class="logo" src="/newyear27/titre.webp" alt="Nouvel An">
-    <div class="qr"><div id="qr"></div><b>Prends ta photo</b>Elle s'affiche ici</div>
-    <div class="empty" id="empty"><b>Le mur photo de la soirée</b>Scanne le QR code et envoie la première photo !</div></section>
+  <section class="cell tv-photo" id="stage"><div class="sparks" id="sparks"></div>
+    <div class="slot" id="slot0"></div>
+    <div class="mid"><img class="logo" src="/newyear27/titre.webp" alt="Nouvel An"><div class="qr"><div id="qr"></div><b>Prends ta photo</b>Elle s'affiche ici</div></div>
+    <div class="slot" id="slot1"></div></section>
   <section class="cell music" id="music"><span class="label">En ce moment</span>
     <div id="music-body" class="connect">Spotify n'est pas connecté.</div></section>
   <section class="cell lyrics" id="lyrics"><span class="label">Karaoké</span><p class="none">Les paroles s'affichent ici.</p></section>
@@ -122,7 +126,7 @@ body.setup,body.mouse{cursor:auto}
   function fakePhotos() {
     var n = Math.min(FAKE_NAMES.length, 4 + Math.floor((Date.now() - fakeStart) / 20000));   // one more every 20 s
     var out = [];
-    for (var i = n - 1; i >= 0; i--) out.push({ id: "fake" + i, url: "https://picsum.photos/seed/leverculsec" + i + "/" + (i % 3 ? "1200/900" : "900/1200"), name: FAKE_NAMES[i] });
+    for (var i = n - 1; i >= 0; i--) out.push({ id: "fake" + i, url: "https://picsum.photos/seed/leverculsec" + i + "/1080/1350", name: FAKE_NAMES[i] });
     return out;
   }
   // ?demo=30 : midnight in 30 seconds, to rehearse
@@ -143,7 +147,7 @@ body.setup,body.mouse{cursor:auto}
   $("sparks").innerHTML = h;
 
   // ══ Photos ══
-  var key = "", photos = [], seen = {}, queue = [], idx = -1, cur = null, firstLoad = true, qrDone = false;
+  var key = "", photos = [], seen = {}, queue = [], idx = -1, firstLoad = true, qrDone = false;
   function api(path) {
     return fetch("/api/newyear/" + path, { headers: { "x-insta-admin-key": key }, cache: "no-store" }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || "Erreur"); e.status = r.status; throw e; } return j; });
@@ -154,6 +158,8 @@ body.setup,body.mouse{cursor:auto}
     var qr = qrcode(0, "M"); qr.addData(location.origin + "/newyear27/photo.html?c=" + encodeURIComponent(code)); qr.make();
     $("qr").innerHTML = qr.createImgTag(8, 2, "QR code pour envoyer une photo"); qrDone = true;
   }
+  // two polaroids: they change in turn (left, then right), new photos first
+  var slotCur = [undefined, undefined], pending = [false, false], side = 0;
   function pollPhotos() {
     return api("photos").then(function (j) {
       $("off").hidden = true; drawQr(j.code);
@@ -162,35 +168,58 @@ body.setup,body.mouse{cursor:auto}
       photos = j.photos;
       j.photos.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; if (!firstLoad) queue.push(p); } });
       queue = queue.filter(function (p) { return ids[p.id]; });
-      if (cur && !ids[cur.id]) nextPhoto();
       firstLoad = false;
-      if (!cur && photos.length) nextPhoto();
+      [0, 1].forEach(function (k) {
+        var c = slotCur[k];
+        if (c === undefined || (c && !ids[c.id]) || (c === null && photos.length > (slotCur[1 - k] ? 1 : 0))) fill(k);
+      });
     }).catch(function (e) {
       if (e.status === 401) { store(KEY, null); location.reload(); }
       $("off").hidden = false;
     });
   }
-  function nextPhoto() {
-    var p = queue.shift(), fresh = !!p;
-    if (!p) { if (!photos.length) { showPhoto(null); return; } idx = (idx + 1) % photos.length; p = photos[idx]; }
-    var img = new Image();
-    img.onload = function () { showPhoto(p, img, fresh); };
-    img.onerror = function () { setTimeout(nextPhoto, 1000); };
-    img.src = p.url;
+  function shownIds() { var o = {}; slotCur.forEach(function (c) { if (c) o[c.id] = 1; }); return o; }
+  function pick(k) {
+    var on = shownIds();
+    while (queue.length) { var q = queue.shift(); if (!on[q.id]) return { p: q, fresh: true }; }
+    for (var n = 0; n < photos.length; n++) { idx = (idx + 1) % photos.length; if (!on[photos[idx].id]) return { p: photos[idx], fresh: false }; }
+    return null;
   }
-  function showPhoto(p, img, fresh) {
-    var stage = $("stage"), old = stage.querySelector(".card.on");
-    $("empty").hidden = !!p; cur = p;
+  function fill(k) {
+    if (pending[k]) return;
+    var r = pick(k);
+    if (!r) {   // nothing else to show: keep the photo, or the empty polaroid if it was taken away
+      var c = slotCur[k]; if (c === undefined || (c && photos.every(function (p) { return p.id !== c.id; }))) placeholder(k);
+      return;
+    }
+    pending[k] = true;
+    var img = new Image();
+    img.onload = function () { pending[k] = false; showIn(k, r.p, img, r.fresh); };
+    img.onerror = function () { pending[k] = false; };
+    img.src = r.p.url;
+  }
+  function swapCard(k, card) {
+    var slot = $("slot" + k), old = slot.querySelector(".card.on");
     if (old) { old.classList.remove("on"); setTimeout(function () { old.remove(); }, 1300); }
-    if (!p) return;
-    var card = document.createElement("div");
-    card.className = "card"; card.style.setProperty("--r", (Math.random() * 4 - 2).toFixed(1) + "deg");
-    card.appendChild(img);
-    var cap = document.createElement("p"); cap.textContent = p.name ? "par " + p.name : "Nouvel An au Spring Break"; card.appendChild(cap);
-    if (fresh) { var n = document.createElement("span"); n.className = "new"; n.textContent = "Nouvelle photo"; card.appendChild(n); }
-    stage.appendChild(card);
+    card.style.setProperty("--r", ((k ? 1 : -1) * (1 + Math.random() * 2.5)).toFixed(1) + "deg");
+    slot.appendChild(card);
     requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add("on"); }); });
   }
+  function showIn(k, p, img, fresh) {
+    slotCur[k] = p;
+    var card = document.createElement("div"); card.className = "card"; card.appendChild(img);
+    var cap = document.createElement("p"); cap.textContent = p.name ? "par " + p.name : "Nouvel An au Spring Break"; card.appendChild(cap);
+    if (fresh) { var n = document.createElement("span"); n.className = "new"; n.textContent = "Nouvelle photo"; card.appendChild(n); }
+    swapCard(k, card);
+  }
+  function placeholder(k) {
+    if (slotCur[k] === null) return;
+    slotCur[k] = null;
+    var card = document.createElement("div"); card.className = "card";
+    card.innerHTML = '<div class="ph"><b>Ta photo ici</b>Scanne le QR code et prends la photo</div><p>Nouvel An au Spring Break</p>';
+    swapCard(k, card);
+  }
+  function rotate() { fill(side); side = 1 - side; }
 
   // ══ Spotify (PKCE, nothing secret: the token stays on this computer) ══
   var sp = load(SP, true), track = null, progress = { ms: 0, at: 0, playing: false, dur: 1 };
@@ -410,7 +439,7 @@ body.setup,body.mouse{cursor:auto}
     // the mouse shows up when it moves, then hides again after 3 s
     var mt; document.addEventListener("mousemove", function () { document.body.classList.add("mouse"); clearTimeout(mt); mt = setTimeout(function () { document.body.classList.remove("mouse"); }, 3000); });
     tick(); setInterval(tick, 250);
-    pollPhotos(); setInterval(pollPhotos, 6000); setInterval(function () { if (photos.length) nextPhoto(); }, 8000);
+    pollPhotos(); setInterval(pollPhotos, 6000); setInterval(rotate, 8000);
     renderMusic(); pollSpotify(); setInterval(pollSpotify, 3000);
     setInterval(function () { if (sp) showStale(); }, 1000); requestAnimationFrame(frame);
   }

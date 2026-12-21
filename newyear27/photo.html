@@ -11,11 +11,11 @@
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
 /* the polaroid: a square window, a wide strip under it */
-.polaroid{position:relative;width:min(90vw,58vh);padding:4.5% 4.5% 0;background:var(--cream);border-radius:3px;box-shadow:0 18px 40px rgba(0,0,0,.6);transform:rotate(-1deg)}
-.win{position:relative;aspect-ratio:1;overflow:hidden;background:#111;touch-action:none}
+.polaroid{position:relative;width:min(90vw,50vh);padding:4.5% 4.5% 0;background:var(--cream);border-radius:3px;box-shadow:0 18px 40px rgba(0,0,0,.6);transform:rotate(-1deg)}
+.win{position:relative;aspect-ratio:4/5;overflow:hidden;background:#111;touch-action:none}
 .win video,.win img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center}
 .win img{transform:none}
-.strip{display:flex;align-items:center;justify-content:center;height:min(19vw,12vh);color:var(--night);font:italic 400 min(6.4vw,4vh)/1 "Libre Bodoni",serif}
+.strip{display:flex;align-items:center;justify-content:center;height:min(17vw,10vh);color:var(--night);font:italic 400 min(6.4vw,4vh)/1 "Libre Bodoni",serif}
 .zoomtag{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:3px 10px;border-radius:20px;background:rgba(0,0,0,.55);color:#fff;font:700 14px/1.2 "Libre Bodoni",serif;opacity:0;transition:opacity .3s}
 .zoomtag.on{opacity:1}
 .flashfx{position:fixed;inset:0;z-index:5;background:#fff;opacity:0;pointer-events:none}
@@ -26,18 +26,18 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .flashfx.go{animation:fx .45s ease-out}
 @keyframes fx{0%{opacity:1}100%{opacity:0}}
 /* controls: flash · shutter · zoom */
-.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:min(90vw,58vh)}
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:min(90vw,50vh)}
 .shutter{width:78px;height:78px;border-radius:50%;border:5px solid var(--cream);background:var(--sun);box-shadow:0 0 0 4px var(--night),0 0 24px rgba(255,207,107,.45);cursor:pointer}
 .shutter:active{transform:scale(.92)}
 .round{justify-self:start;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--cream);font:700 15px/1 "Libre Bodoni",serif;cursor:pointer}
 .round.on{background:var(--sun);color:var(--night);border-color:var(--sun)}
 .round.right{justify-self:end;font-size:24px}
-.actions{width:min(90vw,58vh)}
+.actions{width:min(90vw,50vh)}
 .actions .btn{margin-top:10px}
 .actions .ghost{background:none;border:1px solid var(--line);color:var(--cream);box-shadow:none}
 .actions input{height:46px;margin-top:0}
 .small{font-size:12.5px;line-height:1.35;opacity:.75;text-align:center;margin-top:8px}
-.msg{width:min(90vw,58vh);text-align:center}
+.msg{width:min(90vw,50vh);text-align:center}
 .msg b{display:block;color:var(--sun);font-size:26px}
 .pickbtn{position:relative;overflow:hidden}
 .pickbtn input{position:absolute;inset:0;opacity:0;cursor:pointer;height:auto}
@@ -91,7 +91,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 
   var stream = null, track = null, caps = {}, facing = "environment", lens = "main", ultraId = null, devicesChecked = false;
   var zoom = 1, hwZoom = false, zMin = 1, zMax = 3, factor = 1, flashOn = false, data = null, imgCap = null, realFlash = false;
-  var SIZE = 1400;   // the photo sent: a square of 1400 px
+  var OUT_W = 1080, RATIO = 4 / 5;   // the photo sent: an Instagram post, 1080 × 1350
   var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function fmt(x) { return String(Math.round(x * 10) / 10).replace(".", ","); }
@@ -204,12 +204,13 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   function light(on) { return track.applyConstraints({ advanced: [{ torch: on }] }).catch(function () {}); }
   function flashFx() { $("fx").classList.remove("go"); void $("fx").offsetWidth; $("fx").classList.add("go"); }
 
-  // the square seen in the window, at the zoom shown (and the right way round for a selfie)
+  // the 4:5 frame seen in the window, at the zoom shown (and the right way round for a selfie)
   function square(src, w, h, z, mirror) {
-    var side = Math.min(w, h) / z, c = document.createElement("canvas"); c.width = c.height = Math.min(SIZE, Math.round(side));
+    var cw = w / h > RATIO ? h * RATIO : w, ch = cw / RATIO; cw /= z; ch /= z;
+    var c = document.createElement("canvas"); c.width = Math.min(OUT_W, Math.round(cw)); c.height = Math.round(c.width / RATIO);
     var g = c.getContext("2d");
     if (mirror) { g.translate(c.width, 0); g.scale(-1, 1); }
-    g.drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, c.width, c.height);
+    g.drawImage(src, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, c.width, c.height);
     var q = 0.88, d = c.toDataURL("image/jpeg", q);
     while (d.length > 3.6e6 && q > 0.4) { q -= 0.15; d = c.toDataURL("image/jpeg", q); }
     return d;
@@ -236,7 +237,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   };
   $("retake").onclick = function () { data = null; startCamera(true); };
 
-  // fallback: a photo from the phone's camera app, cut to a square
+  // fallback: a photo from the phone's camera app, cut to 4:5
   $("file").onchange = function () {
     var f = this.files && this.files[0]; if (!f) return;
     var img = new Image(), url = URL.createObjectURL(f);
