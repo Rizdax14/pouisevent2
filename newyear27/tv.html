@@ -196,13 +196,13 @@ body.setup{cursor:auto}
     }
     var r = await fetch("https://api.spotify.com/v1" + path, { headers: { Authorization: "Bearer " + sp.access } });
     if (r.status === 204) return null;
-    if (r.status === 401) { sp.until = 0; return null; }
-    if (!r.ok) throw new Error("Spotify " + r.status);
+    if (r.status === 401) { sp.until = 0; throw new Error("connexion expirée, nouvel essai…"); }
+    if (!r.ok) { var why = ""; try { var j = await r.json(); why = (j.error && (j.error.message || j.error)) || ""; } catch (e) {} throw new Error("erreur " + r.status + (why ? " : " + why : "")); }
     return r.json();
   }
   function cover(t, big) { var im = t.album && t.album.images || []; return (big ? im[0] : im[im.length - 1] || im[0] || {}).url || ""; }
   function artists(t) { return (t.artists || []).map(function (a) { return a.name; }).join(", "); }
-  var lastQueueAt = 0, queueHtml = "";
+  var lastQueueAt = 0, queueHtml = "", spStatus = "";
   async function pollSpotify() {
     if (!sp) return;
     try {
@@ -219,11 +219,13 @@ body.setup{cursor:auto}
         queueHtml = list.map(function (x) { return '<li><img src="' + esc(cover(x)) + '" alt=""><div><b>' + esc(x.name) + "</b><span>" + esc(artists(x)) + "</span></div></li>"; }).join("");
       }
       if (changed) { renderMusic(); loadLyrics(t); } else { var q2 = document.querySelector(".queue"); if (q2 && q2.innerHTML !== queueHtml) q2.innerHTML = queueHtml; }
-    } catch (e) { console.warn(e); }
+    spStatus = t ? "" : "Rien ne joue sur ce compte Spotify. Lance un son sur l'ordi de la musique (et coupe la « session privée » si elle est activée).";
+      if (!t) renderMusic();
+    } catch (e) { console.warn(e); spStatus = "Spotify : " + e.message; track = null; renderMusic(); renderLyrics(-2); }
   }
   function renderMusic() {
     var b = $("music-body");
-    if (!track) { b.className = "connect"; b.textContent = progress.playing === false && sp ? "En pause" : "Spotify n'est pas connecté."; return; }
+    if (!track) { b.className = "connect"; b.textContent = !sp ? "Spotify n'est pas connecté. Recharge la page pour te connecter." : spStatus || "Connexion à Spotify…"; return; }
     b.className = "";
     b.innerHTML = '<div class="now"><img src="' + esc(cover(track, true)) + '" alt=""><div><b>' + esc(track.name) + "</b><span>" + esc(artists(track)) + '</span></div></div><div class="bar"><i id="pbar"></i></div>' +
       (queueHtml ? '<p class="next">À suivre</p><ul class="queue">' + queueHtml + "</ul>" : "");
