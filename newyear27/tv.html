@@ -69,7 +69,7 @@ body.setup,body.mouse{cursor:auto}
 .clock strong{display:block;font-size:11vh;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .clock img{width:100%;max-width:28vw}
 .qr{transform:rotate(2deg);width:21vh;padding:1.2vh 1.2vh 1vh;border-radius:1.4vh;background:var(--cream);color:var(--night);text-align:center;font:700 1.7vh/1.2 "Libre Bodoni",serif}
-.qr img{display:block;width:18.6vh;height:18.6vh;image-rendering:pixelated}
+.qr svg{display:block;width:18.6vh;height:18.6vh}
 .qr b{display:block;margin-top:.6vh;font-size:2.1vh}
 
 .final{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:rgba(35,36,26,.9);color:var(--sun);font:700 50vh/1 "Libre Bodoni",serif;text-shadow:0 0 8vh rgba(255,207,107,.6)}
@@ -155,8 +155,24 @@ body.setup,body.mouse{cursor:auto}
   }
   function drawQr(code) {
     if (qrDone || !code) return;
-    var qr = qrcode(0, "M"); qr.addData(location.origin + "/newyear27/photo.html?c=" + encodeURIComponent(code)); qr.make();
-    $("qr").innerHTML = qr.createImgTag(8, 2, "QR code pour envoyer une photo"); qrDone = true;
+    // a QR code drawn by hand: round dots, rounded corner eyes, a camera in the middle (level H keeps it readable)
+    var qr = qrcode(0, "H"); qr.addData(location.origin + "/newyear27/photo.html?c=" + encodeURIComponent(code)); qr.make();
+    var n = qr.getModuleCount(), q = 1, S = n + q * 2, ink = "#23241a", out = [];
+    var mid = n / 2, hole = Math.ceil(n * 0.22 / 2) * 2 + 1;   // empty square in the centre for the camera
+    function eye(r, c) { return r < 7 && c < 7 || r < 7 && c >= n - 7 || r >= n - 7 && c < 7; }
+    function inHole(r, c) { return Math.abs(r + 0.5 - mid) < hole / 2 && Math.abs(c + 0.5 - mid) < hole / 2; }
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++)
+      if (qr.isDark(r, c) && !eye(r, c) && !inHole(r, c)) out.push('<circle cx="' + (c + q + 0.5) + '" cy="' + (r + q + 0.5) + '" r="0.43"/>');
+    [[0, 0], [0, n - 7], [n - 7, 0]].forEach(function (e) {
+      var x = e[1] + q, y = e[0] + q;
+      out.push('<rect x="' + (x + 0.5) + '" y="' + (y + 0.5) + '" width="6" height="6" rx="1.9" fill="none" stroke="' + ink + '" stroke-width="1"/>');
+      out.push('<rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="3" height="3" rx="0.9"/>');
+    });
+    var cx = S / 2, k = hole / 7;   // camera icon, drawn on a 7-unit grid
+    out.push('<circle cx="' + cx + '" cy="' + cx + '" r="' + (hole / 2 - 0.2) + '" fill="#ff8fb3"/>');
+    out.push('<g transform="translate(' + (cx - 3.5 * k) + ' ' + (cx - 3.5 * k) + ') scale(' + k + ')"><rect x="1.2" y="2.4" width="4.6" height="3.3" rx="0.6"/><rect x="2.6" y="1.7" width="1.8" height="1" rx="0.3"/><circle cx="3.5" cy="4.05" r="1.05" fill="#ff8fb3"/><circle cx="3.5" cy="4.05" r="0.6"/></g>');
+    $("qr").innerHTML = '<svg viewBox="0 0 ' + S + ' ' + S + '" role="img" aria-label="QR code pour envoyer une photo" fill="' + ink + '">' + out.join("") + "</svg>";
+    qrDone = true;
   }
   // two polaroids: they change in turn (left, then right), new photos first
   var slotCur = [undefined, undefined], pending = [false, false], side = 0;
