@@ -34,6 +34,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .round.right{justify-self:end;font-size:24px}
 .actions{width:min(90vw,50vh)}
 .actions .btn{margin-top:10px}
+#send.sending{opacity:1;background:linear-gradient(90deg,var(--sun) var(--p,0%),rgba(95,211,207,.35) var(--p,0%));transition:background .2s}
 .actions .ghost{background:none;border:1px solid var(--line);color:var(--cream);box-shadow:none}
 .actions input{height:46px;margin-top:0}
 .small{font-size:12.5px;line-height:1.35;opacity:.75;text-align:center;margin-top:8px}
@@ -256,14 +257,28 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   };
 
   function fail(t) { $("error").textContent = t; $("error").hidden = !t; }
+  // sending, with a bar that fills as the photo goes up (the last bit is the server saving it)
+  function setBar(p) { $("send").style.setProperty("--p", p + "%"); }
   $("send").onclick = function () {
     if (!data) return;
-    $("send").disabled = true; $("send").textContent = "Envoi…"; fail("");
-    fetch("/api/newyear/photo-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code, name: "", image: data }) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "L'envoi n'a pas marché. Réessaie."); }); })
-      .then(function () { data = null; show("done"); })
-      .catch(function (err) { fail(err instanceof TypeError ? "Pas de connexion. Réessaie dans un instant." : err.message); })
-      .then(function () { $("send").disabled = false; $("send").textContent = "Envoyer sur l'écran"; });
+    var b = $("send"); b.disabled = true; b.classList.add("sending"); b.textContent = "Envoi…"; setBar(2); fail("");
+    var x = new XMLHttpRequest();
+    x.open("POST", "/api/newyear/photo-upload");
+    x.setRequestHeader("Content-Type", "application/json");
+    x.timeout = 60000;
+    x.upload.onprogress = function (e) { if (e.lengthComputable) setBar(Math.max(2, Math.round(e.loaded / e.total * 90))); };
+    x.upload.onload = function () { setBar(94); };
+    function done(err) {
+      b.disabled = false; b.classList.remove("sending"); b.textContent = "Envoyer sur l'écran"; setBar(0);
+      if (err) fail(err); else { data = null; show("done"); }
+    }
+    x.onload = function () {
+      var j = {}; try { j = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status >= 200 && x.status < 300) { setBar(100); setTimeout(function () { done(""); }, 350); }
+      else done(j.error || "L'envoi n'a pas marché. Réessaie.");
+    };
+    x.onerror = x.ontimeout = function () { done("Pas de connexion. Réessaie dans un instant."); };
+    x.send(JSON.stringify({ code: code, name: "", image: data }));
   };
   $("again").onclick = function () { if (stream) startCamera(true); else { $("file").value = ""; show("nocam"); } };
 
