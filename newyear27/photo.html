@@ -19,6 +19,10 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .zoomtag{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:3px 10px;border-radius:20px;background:rgba(0,0,0,.55);color:#fff;font:700 14px/1.2 "Libre Bodoni",serif;opacity:0;transition:opacity .3s}
 .zoomtag.on{opacity:1}
 .flashfx{position:fixed;inset:0;z-index:5;background:#fff;opacity:0;pointer-events:none}
+.flashfx.hold{opacity:1}
+.zooms{position:absolute;left:50%;bottom:10px;z-index:2;display:flex;gap:6px;padding:4px;border-radius:30px;background:rgba(0,0,0,.45);transform:translateX(-50%)}
+.zooms button{min-width:40px;height:34px;padding:0 8px;border:0;border-radius:20px;background:none;color:#fff;font:700 14px/1 "Libre Bodoni",serif;cursor:pointer}
+.zooms button.on{background:rgba(255,255,255,.22);color:var(--sun)}
 .flashfx.go{animation:fx .45s ease-out}
 @keyframes fx{0%{opacity:1}100%{opacity:0}}
 /* controls: flash · shutter · zoom */
@@ -27,7 +31,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .shutter:active{transform:scale(.92)}
 .round{justify-self:start;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--cream);font:700 15px/1 "Libre Bodoni",serif;cursor:pointer}
 .round.on{background:var(--sun);color:var(--night);border-color:var(--sun)}
-.round.right{justify-self:end}
+.round.right{justify-self:end;font-size:24px}
 .actions{width:min(90vw,58vh)}
 .actions .btn{margin-top:10px}
 .actions .ghost{background:none;border:1px solid var(--line);color:var(--cream);box-shadow:none}
@@ -48,6 +52,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
     <video id="v" playsinline muted autoplay></video>
     <img id="shot" alt="Ta photo" hidden>
     <span class="zoomtag" id="ztag">1×</span>
+    <div class="zooms" id="zooms"></div>
   </div>
   <div class="strip">Nouvel An 2027</div>
 </div>
@@ -56,7 +61,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 <div class="bar" id="bar" hidden>
   <button class="round" id="flash" type="button" aria-pressed="false" hidden>Flash</button><span id="flash-gap"></span>
   <button class="shutter" id="snap" type="button" aria-label="Prendre la photo"></button>
-  <button class="round right" id="zoom" type="button" aria-label="Zoom">1×</button>
+  <button class="round right" id="flip" type="button" aria-label="Mode selfie">⟲</button>
 </div>
 
 <!-- after the shot -->
@@ -83,10 +88,20 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   var code = new URLSearchParams(location.search).get("c");
   if (!code) { $("nocode").hidden = false; return; }
   try { $("name").value = localStorage.getItem("ny_photo_name") || ""; } catch (e) {}
-  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
 
-  var stream = null, track = null, caps = {}, zoom = 1, hwZoom = false, zMin = 1, zMax = 4, torch = false, data = null;
+  var stream = null, track = null, caps = {}, facing = "environment", lens = "main", ultraId = null, devicesChecked = false;
+  var zoom = 1, hwZoom = false, zMin = 1, zMax = 3, factor = 1, flashOn = false, data = null, imgCap = null, realFlash = false;
   var SIZE = 1400;   // the photo sent: a square of 1400 px
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function fmt(x) { return String(Math.round(x * 10) / 10).replace(".", ","); }
+
+  // no zooming of the page itself: only the camera zooms
+  ["gesturestart", "gesturechange", "gestureend"].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }); });
+  document.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  var lastTap = 0;
+  document.addEventListener("touchend", function (e) { var n = Date.now(); if (n - lastTap < 300 && e.target.tagName !== "INPUT") e.preventDefault(); lastTap = n; }, { passive: false });
+  document.addEventListener("dblclick", function (e) { e.preventDefault(); });
 
   function show(state) {   // camera | preview | nocam | done
     $("pol").hidden = state === "nocam" || state === "done";
@@ -95,15 +110,20 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
     $("nocam").hidden = state !== "nocam";
     $("done").hidden = state !== "done";
     $("v").hidden = state !== "camera";
+    $("zooms").hidden = state !== "camera";
     $("shot").hidden = state !== "preview";
   }
+  function stopCamera() { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; track = null; }
 
-  async function startCamera() {
-    if (stream && track && track.readyState === "live") { show("camera"); $("v").play().catch(function () {}); return; }
+  async function startCamera(keep, wantZoom) {
+    if (keep && track && track.readyState === "live") { show("camera"); $("v").play().catch(function () {}); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { show("nocam"); return; }
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } } });
-    } catch (e) {
+    stopCamera();
+    var video = lens === "ultra" && ultraId ? { deviceId: { exact: ultraId } } : { facingMode: { ideal: facing } };
+    video.width = { ideal: 1920 }; video.height = { ideal: 1920 };
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: video }); }
+    catch (e) {
+      if (lens === "ultra") { lens = "main"; ultraId = null; return startCamera(false); }
       $("nocam-text").textContent = e && e.name === "NotAllowedError"
         ? "Tu as refusé l'accès à l'appareil photo. Autorise-le dans les réglages du navigateur et recharge la page, ou prends la photo avec ton téléphone."
         : "L'appareil photo n'a pas pu s'ouvrir. Prends la photo avec ton téléphone :";
@@ -111,27 +131,64 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
     }
     track = stream.getVideoTracks()[0];
     caps = track.getCapabilities ? track.getCapabilities() : {};
-    if (caps.zoom && caps.zoom.max > caps.zoom.min) { hwZoom = true; zMin = caps.zoom.min; zMax = Math.min(caps.zoom.max, 8); zoom = Math.max(zMin, 1); }
-    // the flash: Android says so in the capabilities; iPhone (Safari 17.4 and later) drives it without always saying so
-    var canFlash = !!caps.torch || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    hwZoom = !!(caps.zoom && caps.zoom.max > caps.zoom.min);
+    zMin = hwZoom ? caps.zoom.min : 1; zMax = hwZoom ? Math.min(caps.zoom.max, 8) : 3;
+    factor = lens === "ultra" ? 0.5 : 1;
+    // the real flash: Android fires it through the photo API; otherwise the phone's light (back) or the screen (selfie)
+    imgCap = null; realFlash = false;
+    if (facing === "environment" && window.ImageCapture) {
+      try { imgCap = new ImageCapture(track); var pc = await imgCap.getPhotoCapabilities(); realFlash = (pc.fillLightMode || []).indexOf("flash") >= 0; } catch (e) { imgCap = null; }
+    }
+    var canFlash = facing === "user" || realFlash || !!caps.torch || isIOS;
     $("flash").hidden = !canFlash; $("flash-gap").hidden = canFlash;
     $("v").srcObject = stream; $("v").play().catch(function () {});
-    setZoom(zoom, true);
+    setZoom(wantZoom || (hwZoom ? Math.max(zMin, Math.min(1, zMax)) : 1), true);
     show("camera");
+    if (!devicesChecked) await findUltraWide();
+    buildZooms();
   }
 
-  // ── zoom: the camera's own zoom when the phone offers it, otherwise a crop of the picture ──
+  // the ultra wide lens (0.5×): its own camera on iPhone, a zoom below 1 on some Android phones
+  async function findUltraWide() {
+    devicesChecked = true;
+    try {
+      var list = await navigator.mediaDevices.enumerateDevices();
+      var u = list.filter(function (d) { return d.kind === "videoinput" && /ultra/i.test(d.label) && !/front|avant|user|facetime/i.test(d.label); })[0];
+      if (u) ultraId = u.deviceId;
+    } catch (e) {}
+  }
+
+  function buildZooms() {
+    var opts = [];
+    if (facing === "environment") {
+      if (lens === "main" && hwZoom && zMin < 0.95) opts.push({ v: zMin, go: function () { setZoom(zMin); } });
+      else if (ultraId || lens === "ultra") opts.push({ v: 0.5, go: function () { if (lens !== "ultra") { lens = "ultra"; startCamera(false); } else setZoom(1); } });
+      [1, 2, 3].forEach(function (z) {
+        if (lens === "main" && z > zMax) return;
+        opts.push({ v: z, go: function () { if (lens === "ultra") { lens = "main"; startCamera(false, z); } else setZoom(z); } });
+      });
+    } else [1, 2].forEach(function (z) { opts.push({ v: z, go: function () { setZoom(z); } }); });
+    var box = $("zooms"); box.innerHTML = "";
+    opts.forEach(function (o) {
+      var b = document.createElement("button"); b.type = "button"; b.dataset.v = o.v; b.textContent = fmt(o.v) + "×";
+      b.onclick = o.go; box.appendChild(b);
+    });
+    markZoom();
+  }
+  function markZoom() {
+    var shown = zoom * factor, best = null;
+    Array.prototype.forEach.call($("zooms").children, function (b) { if (+b.dataset.v <= shown + 0.05) best = b; b.classList.remove("on"); });
+    if (best) best.classList.add("on");
+  }
+
   var tagTimer;
   function setZoom(z, quiet) {
     zoom = Math.max(zMin, Math.min(zMax, z));
     if (hwZoom) track.applyConstraints({ advanced: [{ zoom: zoom }] }).catch(function () {});
-    else $("v").style.transform = "scale(" + zoom + ")";
-    var label = (Math.round(zoom * 10) / 10) + "×";
-    $("zoom").textContent = label; $("ztag").textContent = label;
+    $("v").style.transform = (hwZoom ? "" : "scale(" + zoom + ")") + (facing === "user" ? " scaleX(-1)" : "");
+    $("ztag").textContent = fmt(zoom * factor) + "×"; markZoom();
     if (!quiet) { $("ztag").classList.add("on"); clearTimeout(tagTimer); tagTimer = setTimeout(function () { $("ztag").classList.remove("on"); }, 900); }
   }
-  // the button jumps 1× → 2× → 3× → 1×
-  $("zoom").onclick = function () { var steps = [1, 2, 3].filter(function (s) { return s <= zMax; }); var n = steps.filter(function (s) { return s > zoom + 0.05; })[0]; setZoom(n || steps[0]); };
   // pinch on the picture
   var pinch = null;
   function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
@@ -139,14 +196,20 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   $("win").addEventListener("touchmove", function (e) { if (pinch && e.touches.length === 2) { e.preventDefault(); setZoom(pinch.z * dist(e.touches) / pinch.d); } }, { passive: false });
   $("win").addEventListener("touchend", function (e) { if (e.touches.length < 2) pinch = null; });
 
-  // ── flash: the phone's light comes on just for the shot ──
-  $("flash").onclick = function () { torch = !torch; $("flash").classList.toggle("on", torch); $("flash").setAttribute("aria-pressed", torch); };
-  function light(on) { return track.applyConstraints({ advanced: [{ torch: on }] }).catch(function () {}); }
+  // selfie ↔ back camera
+  $("flip").onclick = function () { facing = facing === "user" ? "environment" : "user"; lens = "main"; startCamera(false); };
 
-  // ── take the photo: the square seen in the window, at the zoom shown ──
-  function square(src, w, h, z) {
+  // flash on / off
+  $("flash").onclick = function () { flashOn = !flashOn; $("flash").classList.toggle("on", flashOn); $("flash").setAttribute("aria-pressed", flashOn); };
+  function light(on) { return track.applyConstraints({ advanced: [{ torch: on }] }).catch(function () {}); }
+  function flashFx() { $("fx").classList.remove("go"); void $("fx").offsetWidth; $("fx").classList.add("go"); }
+
+  // the square seen in the window, at the zoom shown (and the right way round for a selfie)
+  function square(src, w, h, z, mirror) {
     var side = Math.min(w, h) / z, c = document.createElement("canvas"); c.width = c.height = Math.min(SIZE, Math.round(side));
-    c.getContext("2d").drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, c.width, c.height);
+    var g = c.getContext("2d");
+    if (mirror) { g.translate(c.width, 0); g.scale(-1, 1); }
+    g.drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, c.width, c.height);
     var q = 0.88, d = c.toDataURL("image/jpeg", q);
     while (d.length > 3.6e6 && q > 0.4) { q -= 0.15; d = c.toDataURL("image/jpeg", q); }
     return d;
@@ -155,15 +218,23 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   $("snap").onclick = async function () {
     var v = $("v"); if (!v.videoWidth || shooting) return;
     shooting = true;
-    if (torch) { await light(true); await new Promise(function (r) { setTimeout(r, 700); }); }   // time for the camera to adjust to the light
-    $("fx").classList.remove("go"); void $("fx").offsetWidth; $("fx").classList.add("go");
-    if (navigator.vibrate) navigator.vibrate(30);
-    data = square(v, v.videoWidth, v.videoHeight, hwZoom ? 1 : zoom);
-    if (torch) light(false);
+    var mirror = facing === "user", dz = hwZoom ? 1 : zoom;
+    function frame() { return square(v, v.videoWidth, v.videoHeight, dz, mirror); }
+    try {
+      if (flashOn && facing === "user") {            // selfie: the screen turns white and lights the faces
+        $("fx").classList.add("hold"); await wait(450); data = frame(); $("fx").classList.remove("hold");
+      } else if (flashOn && realFlash) {             // Android: the real flash of the phone
+        var blob = await imgCap.takePhoto({ fillLightMode: "flash" }), bmp = await createImageBitmap(blob);
+        data = square(bmp, bmp.width, bmp.height, dz, false); flashFx();
+      } else if (flashOn) {                          // iPhone: the light on the back, just for the shot
+        await light(true); await wait(700); flashFx(); data = frame(); light(false);
+      } else { flashFx(); data = frame(); }
+    } catch (e) { $("fx").classList.remove("hold"); flashFx(); data = frame(); }
     shooting = false;
+    if (navigator.vibrate) navigator.vibrate(30);
     $("shot").src = data; v.pause(); fail(""); show("preview");
   };
-  $("retake").onclick = function () { data = null; startCamera(); };
+  $("retake").onclick = function () { data = null; startCamera(true); };
 
   // fallback: a photo from the phone's camera app, cut to a square
   $("file").onchange = function () {
@@ -185,10 +256,10 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
       .catch(function (err) { fail(err instanceof TypeError ? "Pas de connexion. Réessaie dans un instant." : err.message); })
       .then(function () { $("send").disabled = false; $("send").textContent = "Envoyer sur l'écran"; });
   };
-  $("again").onclick = function () { if (stream) startCamera(); else { $("file").value = ""; show("nocam"); } };
+  $("again").onclick = function () { if (stream) startCamera(true); else { $("file").value = ""; show("nocam"); } };
 
   // back to the page after the phone was locked: the camera may have been cut
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && !$("bar").hidden && track && track.readyState !== "live") { stream = null; startCamera(); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && !$("bar").hidden && track && track.readyState !== "live") startCamera(false); });
   startCamera();
 })();
 </script>
