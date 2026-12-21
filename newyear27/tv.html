@@ -50,13 +50,13 @@ body.setup,body.mouse{cursor:auto}
 .lyrics{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 3vw 1vh;text-align:center}
 .lyrics p{line-height:1.2}
 .lyrics .cur{margin:1.2vh 0;font-size:7.6vh;font-weight:700;color:var(--sun);text-shadow:0 0 3vh rgba(255,207,107,.4)}
-/* the lyrics scroll like a roll: the sung line glides to the middle and fills with gold as it is sung */
+/* the lyrics scroll like a roll: the sung line glides to the middle, in gold */
 .lyr-view{position:absolute;inset:5vh 2vw 1vh;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)}
 .lyr-track{position:absolute;left:0;right:0;top:0;transition:transform .8s cubic-bezier(.22,.9,.25,1);will-change:transform}
 .lyr-track p{padding:.4vh 0;font-size:7vh;font-weight:700;line-height:1.12;color:var(--cream);opacity:.25;transform:scale(.58);transition:transform .8s cubic-bezier(.22,.9,.25,1),opacity .8s}
 .lyr-track p.long{font-size:5.6vh}.lyr-track p.xlong{font-size:4.6vh}
 .lyr-track p.near{opacity:.55;transform:scale(.66)}
-.lyr-track p.on{opacity:1;transform:scale(1);color:transparent;background:linear-gradient(90deg,var(--sun) var(--p,0%),rgba(251,238,221,.8) calc(var(--p,0%) + 8%));-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 2.2vh rgba(255,207,107,.35))}
+.lyr-track p.on{opacity:1;transform:scale(1);color:var(--sun);text-shadow:0 0 2.6vh rgba(255,207,107,.4)}
 .lyrics .none{font-size:4vh;opacity:.6;font-style:italic}
 
 /* countdown + QR */
@@ -346,7 +346,6 @@ body.setup,body.mouse{cursor:auto}
     for (var k = 0; k < ps.length; k++) {
       var cls = (lines[k].s.length > 70 ? "xlong" : lines[k].s.length > 42 ? "long" : "") + (k === i ? " on" : Math.abs(k - c) === 1 || (i < 0 && k === 0) ? " near" : "");
       if (ps[k].className !== cls) ps[k].className = cls;
-      if (k !== i) ps[k].style.removeProperty("--p");
     }
     var p = ps[c]; $("lyrTrack").style.transform = "translateY(" + ($("lyrView").clientHeight * 0.5 - p.offsetTop - p.offsetHeight / 2) + "px)";
   }
@@ -366,10 +365,6 @@ body.setup,body.mouse{cursor:auto}
       var i = -1; while (i + 1 < lines.length && lines[i + 1].t <= pos) i++;
       if (builtFor !== track.id + ":" + lines.length) buildLyrics();
       setLine(i);
-      if (i >= 0) {   // the gold fill runs over the line, finishing a little before the next one
-        var a = lines[i].t, b = lines[i + 1] ? lines[i + 1].t : a + 4000, pc = Math.max(0, Math.min(100, (pos - a) / ((b - a) * 0.85) * 100));
-        var on = $("lyrTrack").children[i]; if (on) on.style.setProperty("--p", pc.toFixed(1) + "%");
-      }
     } else renderLyrics(-2);
     requestAnimationFrame(frame);
   }
