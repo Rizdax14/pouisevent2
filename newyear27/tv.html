@@ -14,9 +14,10 @@ body.setup,body.mouse{cursor:auto}
 @property --c1{syntax:"<color>";inherits:true;initial-value:#ff8fb3}
 @property --c2{syntax:"<color>";inherits:true;initial-value:#5fd3cf}
 @property --c3{syntax:"<color>";inherits:true;initial-value:#ffcf6b}
-:root{transition:--c1 2.5s,--c2 2.5s,--c3 2.5s}
+@property --bgb{syntax:"<number>";inherits:true;initial-value:.8}
+:root{transition:--c1 2.5s,--c2 2.5s,--c3 2.5s,--bgb 2.5s}
 .bg{position:fixed;inset:0;overflow:hidden;background:#0d0d09}
-.bg-img,.bg-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:32% 16%;filter:saturate(1.2) brightness(.8)}
+.bg-img,.bg-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:32% 16%;filter:saturate(1.2) brightness(var(--bgb))}
 .bg-img{background:url(/newyear27/fond16.webp) 32% 16%/cover}
 .bg-vid{opacity:0;transition:opacity 1.2s}.bg-vid.on{opacity:1}
 /* full recolour of the background from the album cover: hue+saturation from the palette (keeps the image's light), then a colour contrast layer */
@@ -692,22 +693,68 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
   // ══ Ambiance: colours from the album cover, pulses from the sound in the room ══
   var MIC = "ny_mic", audioCtx = null, beat = 0, glowV = 0, eqBars = [], analyser = null, freq = null, avgBass = 0, lastBeat = 0;
   function setColors(cols) { var r = document.documentElement.style; r.setProperty("--c1", cols[0]); r.setProperty("--c2", cols[1]); r.setProperty("--c3", cols[2]); }
-  // the 3 most vivid colours of the cover (made a bit brighter so they glow)
+  // the colours of the cover: the accent that pops most (a red, a blue…, skin tones count less),
+  // then the 2 colours that take the most space, blacks and greys included, so a dark cover gives a dark room
+  function hsl3(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+    var h = mx === mn ? 0 : mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+    return [h * 60, s, l];
+  }
+  function paletteOf(d) {
+    var px = [], i, k, it;
+    for (i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+    // 1. the colours that fill the cover (k-means, 8 groups)
+    var K = 8, C = [];
+    for (k = 0; k < K; k++) C.push(px[Math.floor((k + 0.5) * px.length / K)].slice());
+    for (it = 0; it < 10; it++) {
+      var S = C.map(function () { return [0, 0, 0, 0]; });
+      px.forEach(function (p) {
+        var bi = 0, bd = 1e9;
+        C.forEach(function (c, kk) { var dd = (p[0] - c[0]) * (p[0] - c[0]) + (p[1] - c[1]) * (p[1] - c[1]) + (p[2] - c[2]) * (p[2] - c[2]); if (dd < bd) { bd = dd; bi = kk; } });
+        S[bi][0] += p[0]; S[bi][1] += p[1]; S[bi][2] += p[2]; S[bi][3]++;
+      });
+      C = S.map(function (q, kk) { return q[3] ? [q[0] / q[3], q[1] / q[3], q[2] / q[3], q[3] / px.length] : [C[kk][0], C[kk][1], C[kk][2], 0]; });
+    }
+    var cl = C.filter(function (c) { return c[3] > 0.02; }).map(function (c) {
+      var x = hsl3(c[0], c[1], c[2]); if (x[2] < 0.12 || x[2] > 0.9) x[1] = Math.min(x[1], 0.15);   // near black or white: no fake tint
+      return { rgb: c, w: c[3], h: x[0], s: x[1], l: x[2] };
+    }).sort(function (a, b) { return b.w - a.w; });
+    // 2. the accent: the hue that pops most (saturation squared); browns and skin tones count less
+    var bins = [], dark = 0;
+    px.forEach(function (p) {
+      var x = hsl3(p[0], p[1], p[2]), h = x[0], sat = x[1], l = x[2];
+      if (l < 0.15) dark++;
+      if (sat < 0.3 || l < 0.1 || l > 0.85) return;
+      var sh = (h + 15) % 360, kk = Math.floor(sh / 30), brown = h >= 12 && h < 65 && l < 0.5, skin = h >= 12 && h < 45 && sat < 0.85;
+      var w = sat * sat * (brown ? 0.2 : skin ? 0.3 : 1), B = bins[kk] = bins[kk] || { w: 0, h: 0, s: 0, l: 0 };
+      B.w += w; B.h += (sh - 15) * w; B.s += sat * w; B.l += l * w;
+    });
+    var top = bins.filter(Boolean).sort(function (a, b) { return b.w - a.w; })[0];
+    var acc = top && top.w > 8 ? { h: (top.h / top.w + 360) % 360, s: top.s / top.w, l: top.l / top.w } : cl.slice().sort(function (a, b) { return b.s * Math.sqrt(b.w) - a.s * Math.sqrt(a.w); })[0];
+    // 3. the 2 biggest colours that are not too close to what is already picked
+    var pick = [acc];
+    cl.forEach(function (c) {
+      if (pick.length >= 3) return;
+      if (pick.every(function (p) { var dh = Math.min(Math.abs(p.h - c.h), 360 - Math.abs(p.h - c.h)); return Math.abs(p.l - c.l) > 0.15 || Math.abs(p.s - c.s) > 0.25 || dh > 30; })) pick.push(c);
+    });
+    while (pick.length < 3) pick.push(pick[pick.length - 1]);
+    return {
+      cols: pick.map(function (c, n) {
+        var sat = Math.min(0.95, Math.min(c.s, 0.9) * (n ? 1 : 1.1)), l = Math.max(n ? 0.3 : 0.45, Math.min(0.68, c.l));
+        return "hsl(" + Math.round(c.h) + " " + Math.round(sat * 100) + "% " + Math.round(l * 100) + "%)";
+      }),
+      dark: dark / px.length
+    };
+  }
   function paletteFrom(url) {
     var img = new Image(); img.crossOrigin = "anonymous";
     img.onload = function () {
       try {
         var c = document.createElement("canvas"); c.width = c.height = 40; var g = c.getContext("2d"); g.drawImage(img, 0, 0, 40, 40);
-        var d = g.getImageData(0, 0, 40, 40).data, bins = [];
-        for (var i = 0; i < d.length; i += 4) {
-          var r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
-          if (s < 0.25 || l < 0.12 || l > 0.9) continue;
-          var h = mx === mn ? 0 : mx === r ? ((gg - b) / (mx - mn) + 6) % 6 : mx === gg ? (b - r) / (mx - mn) + 2 : (r - gg) / (mx - mn) + 4;
-          var k = Math.floor(h * 2) % 12; bins[k] = bins[k] || { w: 0, h: 0 }; bins[k].w += s; bins[k].h += h * 60 * s;
-        }
-        var top = bins.map(function (x, k) { return x && { w: x.w, h: x.h / x.w }; }).filter(Boolean).sort(function (a, b) { return b.w - a.w; });
-        var base = ["#ff8fb3", "#5fd3cf", "#ffcf6b"], cols = [0, 1, 2].map(function (n) { return top[n] ? "hsl(" + Math.round(top[n].h) + " 85% 60%)" : base[n]; });
-        setColors(cols);
+        var p = paletteOf(g.getImageData(0, 0, 40, 40).data);
+        setColors(p.cols);
+        document.documentElement.style.setProperty("--bgb", (0.86 - p.dark * 0.4).toFixed(2));   // a dark cover dims the room
       } catch (e) { setColors(["#ff8fb3", "#5fd3cf", "#ffcf6b"]); }
     };
     img.src = url;
