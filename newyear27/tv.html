@@ -223,7 +223,7 @@ body.setup,body.mouse{cursor:auto}
   }
   function cover(t, big) { var im = t.album && t.album.images || []; return (big ? im[0] : im[im.length - 1] || im[0] || {}).url || ""; }
   function artists(t) { return (t.artists || []).map(function (a) { return a.name; }).join(", "); }
-  var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null, busy = false, whoText = "", pauseUntil = 0, lastOk = Date.now(), lastErr = "";
+  var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null, busy = false, whoText = "", rawMs = -1, pauseUntil = 0, lastOk = Date.now(), lastErr = "";
   async function pollSpotify() {
     // one request at a time, and a pause when Spotify asks to slow down
     if (!sp || busy || Date.now() < pauseUntil) return;
@@ -237,7 +237,15 @@ body.setup,body.mouse{cursor:auto}
         (me ? " · compte « " + (me.display_name || me.id) + " »" : "");
       whoText = who; var wEl = $("who"); if (wEl && wEl.textContent !== who) wEl.textContent = who;
       var t = now && now.item && now.item.type !== "episode" && now.currently_playing_type !== "ad" ? now.item : null;
-      if (t) progress = { ms: now.progress_ms, at: Date.now(), playing: now.is_playing, dur: t.duration_ms };
+      if (t) {
+        // Some players send the same progress again and again while the song goes on: then keep counting here
+        // instead of jumping back every few seconds. A real jump (new song, seek, pause) is still followed.
+        var same = track && t.id === track.id && now.is_playing && progress.playing;
+        var here = progress.ms + (Date.now() - progress.at);
+        var stale = same && (now.progress_ms === rawMs || (now.progress_ms < here && here - now.progress_ms < 2500));
+        if (!stale) progress = { ms: now.progress_ms, at: Date.now(), playing: now.is_playing, dur: t.duration_ms };
+        rawMs = now.progress_ms;
+      }
       else progress.playing = false;
       var changed = (t && t.id) !== (track && track.id);
       track = t;
