@@ -240,10 +240,17 @@ body.setup,body.mouse{cursor:auto}
       if (t) {
         // Some players send the same progress again and again while the song goes on: then keep counting here
         // instead of jumping back every few seconds. A real jump (new song, seek, pause) is still followed.
+        // When the position repeats, it is the one of the last play/skip: add the time since then ("timestamp").
         var same = track && t.id === track.id && now.is_playing && progress.playing;
         var here = progress.ms + (Date.now() - progress.at);
-        var stale = same && (now.progress_ms === rawMs || (now.progress_ms < here && here - now.progress_ms < 2500));
-        if (!stale) progress = { ms: now.progress_ms, at: Date.now(), playing: now.is_playing, dur: t.duration_ms };
+        var repeat = track && t.id === track.id && now.progress_ms === rawMs;
+        var since = Date.now() - (now.timestamp || 0);
+        if (repeat && now.is_playing && now.timestamp && since > 0 && now.progress_ms + since < t.duration_ms) {
+          if (Math.abs(now.progress_ms + since - here) > 400) progress = { ms: now.progress_ms + since, at: Date.now(), playing: true, dur: t.duration_ms };
+        } else {
+          var stale = same && (repeat || (now.progress_ms < here && here - now.progress_ms < 2500));
+          if (!stale) progress = { ms: now.progress_ms, at: Date.now(), playing: now.is_playing, dur: t.duration_ms };
+        }
         rawMs = now.progress_ms;
       }
       else progress.playing = false;
