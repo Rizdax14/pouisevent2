@@ -1,87 +1,193 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="robots" content="noindex">
 <meta name="theme-color" content="#23241a">
 <title>Ta photo sur l'écran, Nouvel An</title>
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="preload" href="/newyear27/bodoni.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/newyear27/style.css?v=3">
 <style>
-body{padding:max(22px,env(safe-area-inset-top)) var(--pad) 40px}
-main{display:block;max-width:480px;margin:auto}
-h1 img{width:100%;max-width:380px;margin:0 auto 6px}
-.lead{text-align:center}
-.pick{position:relative;margin-top:22px;display:flex;align-items:center;justify-content:center;min-height:240px;border:2px dashed var(--line);border-radius:16px;overflow:hidden;text-align:center;color:var(--lagoon);font-weight:700;font-size:20px;cursor:pointer}
-.pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.pick img{display:block;width:100%;max-height:60vh;object-fit:contain;background:#000}
-.ok{margin-top:24px;text-align:center}
-.ok b{display:block;color:var(--sun);font-size:26px}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+/* the polaroid: a square window, a wide strip under it */
+.polaroid{position:relative;width:min(90vw,58vh);padding:4.5% 4.5% 0;background:var(--cream);border-radius:3px;box-shadow:0 18px 40px rgba(0,0,0,.6);transform:rotate(-1deg)}
+.win{position:relative;aspect-ratio:1;overflow:hidden;background:#111;touch-action:none}
+.win video,.win img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center}
+.win img{transform:none}
+.strip{display:flex;align-items:center;justify-content:center;height:min(19vw,12vh);color:var(--night);font:italic 400 min(6.4vw,4vh)/1 "Libre Bodoni",serif}
+.zoomtag{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:3px 10px;border-radius:20px;background:rgba(0,0,0,.55);color:#fff;font:700 14px/1.2 "Libre Bodoni",serif;opacity:0;transition:opacity .3s}
+.zoomtag.on{opacity:1}
+.flashfx{position:fixed;inset:0;z-index:5;background:#fff;opacity:0;pointer-events:none}
+.flashfx.go{animation:fx .45s ease-out}
+@keyframes fx{0%{opacity:1}100%{opacity:0}}
+/* controls: flash · shutter · zoom */
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:min(90vw,58vh)}
+.shutter{width:78px;height:78px;border-radius:50%;border:5px solid var(--cream);background:var(--sun);box-shadow:0 0 0 4px var(--night),0 0 24px rgba(255,207,107,.45);cursor:pointer}
+.shutter:active{transform:scale(.92)}
+.round{justify-self:start;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--cream);font:700 15px/1 "Libre Bodoni",serif;cursor:pointer}
+.round.on{background:var(--sun);color:var(--night);border-color:var(--sun)}
+.round.right{justify-self:end}
+.actions{width:min(90vw,58vh)}
+.actions .btn{margin-top:10px}
+.actions .ghost{background:none;border:1px solid var(--line);color:var(--cream);box-shadow:none}
+.actions input{height:46px;margin-top:0}
+.small{font-size:12.5px;line-height:1.35;opacity:.75;text-align:center;margin-top:8px}
+.msg{width:min(90vw,58vh);text-align:center}
+.msg b{display:block;color:var(--sun);font-size:26px}
+.pickbtn{position:relative;overflow:hidden}
+.pickbtn input{position:absolute;inset:0;opacity:0;cursor:pointer;height:auto}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main>
-  <h1><img src="/newyear27/titre.webp" alt="Nouvel An"></h1>
-  <p class="lead">Ta photo sur les écrans du bar !</p>
-  <p id="nocode" class="notice" hidden>Scanne le QR code affiché sur l'écran du bar pour envoyer une photo.</p>
-  <form id="f" hidden>
-    <label class="pick" id="pick"><span id="pick-text">📷 Prendre ou choisir une photo</span><input id="file" type="file" accept="image/*"></label>
-    <label>Ton prénom (s'affiche sous la photo, facultatif)<input id="name" maxlength="30" autocomplete="given-name"></label>
-    <p id="error" class="error" role="alert" hidden></p>
-    <button class="btn" id="send" type="submit" disabled>Envoyer sur l'écran</button>
-    <p class="small">N'envoie que des photos où les personnes sont d'accord pour être à l'écran. Les organisateurs peuvent retirer une photo. Toutes les photos sont effacées le 31 janvier 2027.</p>
-  </form>
-  <div id="done" class="ok" hidden><b>C'est envoyé !</b>Elle passe à l'écran dans quelques secondes.<button class="btn" id="again" type="button">Envoyer une autre photo</button></div>
-</main>
+<p id="nocode" class="msg" hidden>Scanne le QR code affiché sur l'écran du bar pour envoyer une photo.</p>
+
+<div class="polaroid" id="pol" hidden>
+  <div class="win" id="win">
+    <video id="v" playsinline muted autoplay></video>
+    <img id="shot" alt="Ta photo" hidden>
+    <span class="zoomtag" id="ztag">1×</span>
+  </div>
+  <div class="strip">Nouvel An 2027</div>
+</div>
+
+<!-- camera -->
+<div class="bar" id="bar" hidden>
+  <button class="round" id="flash" type="button" aria-pressed="false" hidden>Flash</button><span id="flash-gap"></span>
+  <button class="shutter" id="snap" type="button" aria-label="Prendre la photo"></button>
+  <button class="round right" id="zoom" type="button" aria-label="Zoom">1×</button>
+</div>
+
+<!-- after the shot -->
+<div class="actions" id="after" hidden>
+  <input id="name" maxlength="30" autocomplete="given-name" placeholder="Ton prénom sous la photo (facultatif)">
+  <p id="error" class="error" role="alert" hidden></p>
+  <button class="btn" id="send" type="button">Envoyer sur l'écran</button>
+  <button class="btn ghost" id="retake" type="button">Reprendre</button>
+  <p class="small">N'envoie que des photos où les gens sont d'accord pour être à l'écran. Les organisateurs peuvent retirer une photo. Toutes les photos sont effacées le 31 janvier 2027.</p>
+</div>
+
+<!-- no camera access: fall back to the phone's own camera app -->
+<div class="msg" id="nocam" hidden>
+  <p id="nocam-text">L'appareil photo n'a pas pu s'ouvrir. Autorise l'accès à la caméra pour ce site, ou prends la photo avec ton téléphone.</p>
+  <label class="btn pickbtn">Prendre une photo<input id="file" type="file" accept="image/*" capture="environment"></label>
+</div>
+
+<div class="msg" id="done" hidden><b>C'est envoyé !</b>Elle passe à l'écran dans quelques secondes.<button class="btn" id="again" type="button">Prendre une autre photo</button></div>
+<div class="flashfx" id="fx"></div>
+
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  var code = new URLSearchParams(location.search).get("c"), data = null;
+  var code = new URLSearchParams(location.search).get("c");
   if (!code) { $("nocode").hidden = false; return; }
-  $("f").hidden = false;
   try { $("name").value = localStorage.getItem("ny_photo_name") || ""; } catch (e) {}
-  function fail(t) { $("error").textContent = t; $("error").hidden = !t; }
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
 
-  // shrink to a JPEG of 1600 px max before sending: fast on the bar's network, and HEIC photos become JPEG
-  function shrink(file) {
-    return new Promise(function (ok, ko) {
-      var img = new Image(), url = URL.createObjectURL(file);
-      img.onload = function () {
-        var s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-        var c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        var q = 0.85, d = c.toDataURL("image/jpeg", q);
-        while (d.length > 3.6e6 && q > 0.4) { q -= 0.15; d = c.toDataURL("image/jpeg", q); }
-        ok(d);
-      };
-      img.onerror = function () { URL.revokeObjectURL(url); ko(new Error("read")); };
-      img.src = url;
-    });
+  var stream = null, track = null, caps = {}, zoom = 1, hwZoom = false, zMin = 1, zMax = 4, torch = false, data = null;
+  var SIZE = 1400;   // the photo sent: a square of 1400 px
+
+  function show(state) {   // camera | preview | nocam | done
+    $("pol").hidden = state === "nocam" || state === "done";
+    $("bar").hidden = state !== "camera";
+    $("after").hidden = state !== "preview";
+    $("nocam").hidden = state !== "nocam";
+    $("done").hidden = state !== "done";
+    $("v").hidden = state !== "camera";
+    $("shot").hidden = state !== "preview";
   }
+
+  async function startCamera() {
+    if (stream && track && track.readyState === "live") { show("camera"); $("v").play().catch(function () {}); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { show("nocam"); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } } });
+    } catch (e) {
+      $("nocam-text").textContent = e && e.name === "NotAllowedError"
+        ? "Tu as refusé l'accès à l'appareil photo. Autorise-le dans les réglages du navigateur et recharge la page, ou prends la photo avec ton téléphone."
+        : "L'appareil photo n'a pas pu s'ouvrir. Prends la photo avec ton téléphone :";
+      show("nocam"); return;
+    }
+    track = stream.getVideoTracks()[0];
+    caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (caps.zoom && caps.zoom.max > caps.zoom.min) { hwZoom = true; zMin = caps.zoom.min; zMax = Math.min(caps.zoom.max, 8); zoom = Math.max(zMin, 1); }
+    $("flash").hidden = !caps.torch; $("flash-gap").hidden = !!caps.torch;   // the flash can only be driven where the phone allows it
+    $("v").srcObject = stream; $("v").play().catch(function () {});
+    setZoom(zoom, true);
+    show("camera");
+  }
+
+  // ── zoom: the camera's own zoom when the phone offers it, otherwise a crop of the picture ──
+  var tagTimer;
+  function setZoom(z, quiet) {
+    zoom = Math.max(zMin, Math.min(zMax, z));
+    if (hwZoom) track.applyConstraints({ advanced: [{ zoom: zoom }] }).catch(function () {});
+    else $("v").style.transform = "scale(" + zoom + ")";
+    var label = (Math.round(zoom * 10) / 10) + "×";
+    $("zoom").textContent = label; $("ztag").textContent = label;
+    if (!quiet) { $("ztag").classList.add("on"); clearTimeout(tagTimer); tagTimer = setTimeout(function () { $("ztag").classList.remove("on"); }, 900); }
+  }
+  // the button jumps 1× → 2× → 3× → 1×
+  $("zoom").onclick = function () { var steps = [1, 2, 3].filter(function (s) { return s <= zMax; }); var n = steps.filter(function (s) { return s > zoom + 0.05; })[0]; setZoom(n || steps[0]); };
+  // pinch on the picture
+  var pinch = null;
+  function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  $("win").addEventListener("touchstart", function (e) { if (e.touches.length === 2) pinch = { d: dist(e.touches), z: zoom }; }, { passive: true });
+  $("win").addEventListener("touchmove", function (e) { if (pinch && e.touches.length === 2) { e.preventDefault(); setZoom(pinch.z * dist(e.touches) / pinch.d); } }, { passive: false });
+  $("win").addEventListener("touchend", function (e) { if (e.touches.length < 2) pinch = null; });
+
+  // ── flash: the phone's light comes on just for the shot ──
+  $("flash").onclick = function () { torch = !torch; $("flash").classList.toggle("on", torch); $("flash").setAttribute("aria-pressed", torch); };
+  function light(on) { return track.applyConstraints({ advanced: [{ torch: on }] }).catch(function () {}); }
+
+  // ── take the photo: the square seen in the window, at the zoom shown ──
+  function square(src, w, h, z) {
+    var side = Math.min(w, h) / z, c = document.createElement("canvas"); c.width = c.height = Math.min(SIZE, Math.round(side));
+    c.getContext("2d").drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, c.width, c.height);
+    var q = 0.88, d = c.toDataURL("image/jpeg", q);
+    while (d.length > 3.6e6 && q > 0.4) { q -= 0.15; d = c.toDataURL("image/jpeg", q); }
+    return d;
+  }
+  var shooting = false;
+  $("snap").onclick = async function () {
+    var v = $("v"); if (!v.videoWidth || shooting) return;
+    shooting = true;
+    if (torch) { await light(true); await new Promise(function (r) { setTimeout(r, 700); }); }   // time for the camera to adjust to the light
+    $("fx").classList.remove("go"); void $("fx").offsetWidth; $("fx").classList.add("go");
+    if (navigator.vibrate) navigator.vibrate(30);
+    data = square(v, v.videoWidth, v.videoHeight, hwZoom ? 1 : zoom);
+    if (torch) light(false);
+    shooting = false;
+    $("shot").src = data; v.pause(); fail(""); show("preview");
+  };
+  $("retake").onclick = function () { data = null; startCamera(); };
+
+  // fallback: a photo from the phone's camera app, cut to a square
   $("file").onchange = function () {
     var f = this.files && this.files[0]; if (!f) return;
-    fail(""); $("send").disabled = true; $("pick-text").textContent = "Préparation…";
-    shrink(f).then(function (d) {
-      data = d; var p = $("pick"); p.querySelector("img") && p.querySelector("img").remove();
-      var img = document.createElement("img"); img.src = d; img.alt = "Ta photo"; p.insertBefore(img, $("file"));
-      $("pick-text").hidden = true; $("send").disabled = false;
-    }).catch(function () { $("pick-text").textContent = "📷 Prendre ou choisir une photo"; fail("Cette photo n'a pas pu être lue. Essaie avec une autre."); });
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () { data = square(img, img.naturalWidth, img.naturalHeight, 1); URL.revokeObjectURL(url); $("shot").src = data; fail(""); show("preview"); $("retake").onclick = function () { $("file").value = ""; show("nocam"); }; };
+    img.onerror = function () { URL.revokeObjectURL(url); alert("Cette photo n'a pas pu être lue. Essaie avec une autre."); };
+    img.src = url;
   };
-  $("f").onsubmit = function (e) {
-    e.preventDefault(); if (!data) return;
+
+  function fail(t) { $("error").textContent = t; $("error").hidden = !t; }
+  $("send").onclick = function () {
+    if (!data) return;
     var name = $("name").value.trim(); try { localStorage.setItem("ny_photo_name", name); } catch (x) {}
     $("send").disabled = true; $("send").textContent = "Envoi…"; fail("");
     fetch("/api/newyear/photo-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code, name: name, image: data }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "L'envoi n'a pas marché. Réessaie."); }); })
-      .then(function () { $("f").hidden = true; $("done").hidden = false; })
+      .then(function () { data = null; show("done"); })
       .catch(function (err) { fail(err instanceof TypeError ? "Pas de connexion. Réessaie dans un instant." : err.message); })
       .then(function () { $("send").disabled = false; $("send").textContent = "Envoyer sur l'écran"; });
   };
-  $("again").onclick = function () {
-    data = null; var p = $("pick"); p.querySelector("img") && p.querySelector("img").remove();
-    $("pick-text").hidden = false; $("pick-text").textContent = "📷 Prendre ou choisir une photo"; $("file").value = "";
-    $("send").disabled = true; $("done").hidden = true; $("f").hidden = false;
-  };
+  $("again").onclick = function () { if (stream) startCamera(); else { $("file").value = ""; show("nocam"); } };
+
+  // back to the page after the phone was locked: the camera may have been cut
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && !$("bar").hidden && track && track.readyState !== "live") { stream = null; startCamera(); } });
+  startCamera();
 })();
 </script>
 </body>
