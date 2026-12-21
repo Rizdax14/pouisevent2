@@ -8,7 +8,7 @@
 ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 0}
 .st{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid rgba(251,238,221,.2);font-size:18px}.st i{flex:none;width:14px;height:14px;border-radius:50%;background:#8b8674}.st.ok i{background:#6fd08c}.st.ko i{background:#ff7a6b}
 .keep{margin-top:18px;font-size:17px;line-height:1.5}
-.fine{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px;font-size:16px}.fine span{flex:1 1 100%}.mix{margin-top:44px;padding-top:26px;border-top:1px solid rgba(251,238,221,.35)}.mix h2{font-size:24px;margin-bottom:8px}.mix p{font-size:17px;line-height:1.5}.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.row button,.pick{min-height:44px;padding:0 16px;border:1px solid rgba(251,238,221,.4);border-radius:8px;background:none;color:var(--cream);font:700 15px "Libre Bodoni",serif;cursor:pointer}.pick{display:inline-flex;align-items:center;margin-top:14px}.pick input{position:absolute;width:1px;height:1px;opacity:0}.pick:focus-within,.row button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}#mstop{border-color:#ff7a6b}.mix .big{margin:16px 0 4px;color:var(--sun);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}.mix .btn{margin-top:14px.fine button{min-height:44px;padding:0 16px;border:1px solid rgba(251,238,221,.4);border-radius:8px;background:none;color:var(--cream);font:700 15px "Libre Bodoni",serif;cursor:pointer}</style>
+.fine{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px;font-size:16px}.fine span{flex:1 1 100%}.mix{margin-top:44px;padding-top:26px;border-top:1px solid rgba(251,238,221,.35)}.mix h2{font-size:24px;margin-bottom:8px}.mix p{font-size:17px;line-height:1.5}.row{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:10px;margin-top:16px}.row button:disabled{opacity:.5}.row button,.pick{min-height:44px;padding:0 16px;border:1px solid rgba(251,238,221,.4);border-radius:8px;background:none;color:var(--cream);font:700 15px "Libre Bodoni",serif;cursor:pointer}.pick{display:inline-flex;align-items:center;margin-top:14px}.pick input{position:absolute;width:1px;height:1px;opacity:0}.pick:focus-within,.row button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}#mstop{border-color:#ff7a6b}.mix .big{margin:16px 0 4px;color:var(--sun);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}.mix .btn{margin-top:14px.fine button{min-height:44px;padding:0 16px;border:1px solid rgba(251,238,221,.4);border-radius:8px;background:none;color:var(--cream);font:700 15px "Libre Bodoni",serif;cursor:pointer}</style>
 </head>
 <body>
 <main>
@@ -26,6 +26,11 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
     <p class="keep"><b>Laisse cette page ouverte.</b> Tu peux la réduire et utiliser Spotify normalement. En bas de l'écran, ne clique pas sur « Arrêter le partage ». Seul le rythme est envoyé, ni le son ni l'image.</p>
     <div class="fine"><span>Les mouvements ne tombent pas pile sur la musique ? <b id="late"></b></span><button type="button" data-d="-20">Ils arrivent trop tard</button><button type="button" data-d="20">Ils arrivent trop tôt</button></div>
   </section>
+  <section id="spo" class="mix" hidden>
+    <h2>Spotify</h2>
+    <p id="spt">J'attends l'écran du bar…</p>
+    <div class="row" id="spb" hidden><button type="button" id="spp">Pause</button><button type="button" id="spn">Chanson suivante</button></div>
+  </section>
   <section id="mix" class="mix" hidden>
     <h2>Le mix de minuit</h2>
     <p id="mhelp">Choisis le fichier « MIX NEW YEAR 27 EN SAH.mp3 » sur ce PC. Il reste ici, il n'est pas envoyé sur internet.</p>
@@ -41,7 +46,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
   </section>
 </main>
 <script src="/newyear27/show.js?v=7"></script>
-<script src="/newyear27/mix.js?v=1"></script>
+<script src="/newyear27/mix.js?v=2"></script>
 <script src="/newyear27/link.js?v=1"></script>
 <script>
 (function () {
@@ -139,6 +144,17 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
     else if (on) st("s4", spot ? spot.ok : null, !spot ? "Mets Spotify en pause s'il joue encore." : spot.ok ? "Spotify est en pause." : "Mets Spotify en pause à la main" + (spot.mod || spot.none ? "." : " (sur l'écran du bar, reconnecte Spotify pour que ça se fasse tout seul)."));
     else st("s4", tv ? true : null, tv ? "L'écran du bar est relié." : "J'attends l'écran du bar (ouvre tv.html là-bas).");
   }
+  // Spotify buttons: the screen holds the connection, this page (even on a phone) only asks
+  var tvId = "", tvSp = null, spWait = 0, spBad = false;
+  function spShow() {
+    var tv = performance.now() - seenTv < 12000 && tvSp, ok = tv && tvSp.c && tvSp.mod, busy = performance.now() - spWait < 6000 && spWait;
+    $("spb").hidden = !ok || !!playing; $("spp").disabled = $("spn").disabled = !!busy; if (tvSp) $("spp").textContent = tvSp.on ? "Pause" : "Lecture";
+    $("spt").textContent = !tv ? "J'attends l'écran du bar…" : playing ? "En pause pendant le mix, il reprend tout seul après." : !ok ? "Sur l'écran du bar, recharge la page (F5) et accepte la connexion à Spotify." : spBad ? "Spotify n'a pas répondu. Lance une chanson dans l'appli Spotify, puis réessaie." : (tvSp.on ? "En lecture : " : "En pause : ") + (tvSp.name || "rien");
+  }
+  function spAsk(what) { spBad = false; spWait = performance.now(); link.send("sp", { to: tvId, what: what }); spShow(); }
+  $("spp").onclick = function () { spAsk(tvSp && tvSp.on ? "pause" : "play"); };
+  $("spn").onclick = function () { spAsk("next"); };
+  setInterval(spShow, 1000);
   $("mfile").onchange = function () { if (this.files[0]) loadMix(this.files[0], true); this.value = ""; };
   $("mwake").onclick = function () { if (buf) ctx.resume().then(mixStatus); else db("readonly", function (s) { return s.get("mix"); }).then(function (f) { if (f) loadMix(f); }); };
   $("mstop").onclick = function () { stop(); };
@@ -152,12 +168,13 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
     fetch("/api/newyear/photos", { headers: { "x-insta-admin-key": k }, cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(r.status === 401 ? "Clé incorrecte." : "Pas de connexion. Réessaie.");
       try { localStorage.setItem(STORE, k); } catch (e) {}
-      $("f").hidden = true; $("go").hidden = false; $("mix").hidden = false; $("m").textContent = "";
+      $("f").hidden = true; $("go").hidden = false; $("mix").hidden = $("spo").hidden = false; $("m").textContent = "";
       db("readonly", function (s) { return s.get("mix"); }).then(function (f) { if (f && !buf) { $("mhelp").textContent = "Ton mix est déjà sur ce PC. Clique pour l'activer."; $("mwake").hidden = false; $("mpick").lastChild.textContent = "Changer de fichier"; } }).catch(function () {});
       link = new NYLink(k, function (ev, d) {
-        if (ev === "ping") { seenTv = performance.now(); if (!d.mix) oldTv = seenTv;   // a screen opened before the mix existed
+        if (ev === "ping") { seenTv = performance.now(); if (d.sp) { tvId = d.id; tvSp = d.sp; spShow(); } if (!d.mix) oldTv = seenTv;   // a screen opened before the mix existed
            if (running || buf) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
         else if (ev === "song") ear.newSong();
+        else if (ev === "spr") { spWait = 0; spBad = !d.ok; spShow(); }
         else if (ev === "spot") { spot = d; mixStatus(); }
       });
       setInterval(status, 500);

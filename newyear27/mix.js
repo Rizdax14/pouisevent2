@@ -12,13 +12,13 @@
     calm: [[114.5, 126.3], [220.5, 262], [385, 435.6], [503.5, 510.1], [540.5, 554.8], [570.5, 590]],
     songs: {   // cols: for the covers that are only black or grey
       hold: { name: "Can't Hold Us", by: "Macklemore & Ryan Lewis", art: ART + "Music115/v4/5e/5f/81/5e5f81c7-849e-63f6-6ffd-8801145bfd97/707541525398.jpg/600x600bb.jpg", cols: ["#ffb52e", "#ff5a2b", "#ffe08a"], lrc: 8291757 },
-      rivers: { name: "I Follow Rivers", by: "Lykke Li, The Magician", art: ART + "Music/ea/44/17/mzi.ppexxzna.jpg/600x600bb.jpg", cols: ["#2fa8ff", "#19d3c5", "#7a6bff"], lrc: 8152471 },
+      rivers: { name: "I Follow Rivers", by: "Lykke Li, The Magician", art: ART + "Music/ea/44/17/mzi.ppexxzna.jpg/600x600bb.jpg", cols: ["#2fa8ff", "#19d3c5", "#7a6bff"], lrc: 38099558 },
       final: { name: "The Final Countdown", by: "Europe", art: ART + "Music221/v4/00/4d/a9/004da9d2-9b4f-99f4-d396-72ec786fb88c/696998575721.jpg/600x600bb.jpg" },
       survive: { name: "I Will Survive", by: "Hermes House Band", art: ART + "Music/v4/61/07/0d/61070d6c-a278-e639-58c6-466f54cb7f25/WK_i_tunes.jpg/600x600bb.jpg", lrc: 4880419 },
       gala: { name: "Freed From Desire", by: "Gala", art: ART + "Music124/v4/70/a3/33/70a333a9-29d8-bfde-fe2d-79d2a9a72518/mzi.hroawrfd.tif/600x600bb.jpg", lrc: 7370392 }
     },
     // which part of each song is in the mix: from, to (seconds of the mix), what to add to a time of the song
-    words: [["hold", 0, 112.05, 0.25], ["hold", 112.05, 118.4, 28.29], ["rivers", 118.45, 236.2, 118.49], ["survive", 301.75, 384.4, 135.97], ["gala", 384.45, 584, 376.05]]
+    words: [["hold", 0, 112.05, 0.25], ["hold", 112.05, 118.4, 28.29], ["rivers", 118.45, 236.2, 90.15], ["survive", 301.75, 384.4, 135.97], ["gala", 384.45, 584, 376.05]]
   };
   // the beats: a = from this second, then either regular beats (t = one "1" of the bar, p = seconds per beat) or the list of the real ones (ms, each one after the last)
   var SEGS = [
@@ -60,7 +60,7 @@
     var out = [], all = parse(lrc);
     MIX.words.forEach(function (w) {
       if (w[0] !== id) return;
-      all.forEach(function (l) { var t = l[0] + w[3]; if (t >= w[1] - 1.5 && t < w[2] - 0.6) out.push({ t: Math.round(Math.max(t, w[1]) * 1000), s: l[1] }); });
+      all.forEach(function (l) { var t = l[0] + w[3]; if (t >= w[1] - 1.5 && t < w[2] - 0.6) out.push({ t: Math.round(Math.max(t, w[1]) * 1000), s: l[1].replace("I'm on border", "I'm the daughter") }); });
     });
     return out;
   }

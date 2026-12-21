@@ -52,6 +52,12 @@ body.setup,body.mouse{cursor:auto}
 .card{position:absolute;display:flex;flex-direction:column;align-items:center;padding:1vh 1vh 0;background:var(--cream);box-shadow:0 2vh 5vh rgba(0,0,0,.55);opacity:0;transform:scale(.94) rotate(var(--r));transition:opacity .9s,transform 1.2s cubic-bezier(.2,.8,.2,1)}
 .card.on{opacity:1;transform:scale(1) rotate(var(--r))}
 .card img,.card .ph{display:block;width:33.6vh;height:42vh;object-fit:cover}
+/* the photos take a little of the colour of the song */
+.card{background:color-mix(in srgb,var(--cream) 84%,var(--c1))}
+.card::after{content:"";position:absolute;left:1vh;top:1vh;width:33.6vh;height:42vh;background:linear-gradient(150deg,var(--c1),var(--c2));mix-blend-mode:color;opacity:.34;pointer-events:none}
+.card .new{z-index:1}
+/* mix of midnight: the next songs stay a surprise */
+body.mixing .queue{filter:blur(1vh);opacity:.8}
 .card .ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;padding:3vh;background:#2e2f23;color:var(--cream);text-align:center;font:italic 400 2.6vh/1.3 "Libre Bodoni",serif}
 .card .ph b{color:var(--sun);font-style:normal;font-size:3.4vh}
 .card p{height:5.6vh;display:flex;align-items:center;color:var(--night);font:italic 400 2.8vh/1 "Libre Bodoni",serif}
@@ -205,7 +211,7 @@ body.show10 .wall .cell{opacity:0}
 <button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
 <script src="/newyear27/show.js?v=7"></script>
-<script src="/newyear27/mix.js?v=1"></script>
+<script src="/newyear27/mix.js?v=2"></script>
 <script src="/newyear27/link.js?v=1"></script>
 <script>
 (function () {
@@ -402,7 +408,7 @@ body.show10 .wall .cell{opacity:0}
   async function spOrder(what) {
     if (!sp) return false;
     if (Date.now() > sp.until) try { await spToken({ grant_type: "refresh_token", refresh_token: sp.refresh, client_id: load(CID) }); } catch (e) {}
-    var r = await fetchT("https://api.spotify.com/v1/me/player/" + what, { method: "PUT", headers: { Authorization: "Bearer " + sp.access } }); return r.ok;
+    var r = await fetchT("https://api.spotify.com/v1/me/player/" + what, { method: what === "next" ? "POST" : "PUT", headers: { Authorization: "Bearer " + sp.access } }); return r.ok;
   }
   async function pollSpotify() {
     if (mix.on) return;   // the mix of midnight has its own songs
@@ -587,7 +593,7 @@ body.show10 .wall .cell{opacity:0}
   function mixPos() { return (performance.now() - mix.at) / 1000; }
   function mixStart(at, real) {
     if (!mix.on) {
-      mix.on = true; mix.key = ""; mix.s = null; mix.last = (performance.now() - at) / 1000; resetClock(); mix.back = progress.playing;
+      mix.on = true; document.body.classList.add("mixing"); mix.key = ""; mix.s = null; mix.last = (performance.now() - at) / 1000; resetClock(); mix.back = progress.playing;
       if (sp) spOrder("pause").then(function (ok) { mix.paused = ok; link && link.send("spot", { ok: ok || !mix.back, mod: !!sp.mod }); }, function () { link && link.send("spot", { ok: false, mod: !!sp.mod }); });
       else if (link) link.send("spot", { ok: false, none: true });
       show.ear.follow(function (t) { var p = (t - mix.at) / 1000, q = NYMix.beatAt(p); q.level = NYMix.levelAt(p); q.calm = NYMix.calmAt(p); q.spec = mix.spec && performance.now() - mix.specAt < 1200 ? mix.spec : null; return q; });
@@ -596,7 +602,7 @@ body.show10 .wall .cell{opacity:0}
   }
   function mixStop() {
     if (!mix.on) return;
-    mix.on = false; mix.spec = null; show.ear.follow(null); track = null; lines = []; lyricsFor = null; queueHtml = ""; lastQueueAt = 0; progress.playing = false; spStatus = ""; renderMusic(); renderLyrics(-2);
+    mix.on = false; document.body.classList.remove("mixing"); mix.spec = null; show.ear.follow(null); track = null; lines = []; lyricsFor = null; queueHtml = ""; lastQueueAt = 0; progress.playing = false; spStatus = ""; renderMusic(); renderLyrics(-2);
     if (!mix.real) resetClock();   // rehearsal: back to the real countdown
     if (mix.paused && mix.back) spOrder("play").catch(function () {});
     mix.paused = false; tick(); setTimeout(pollSpotify, 1500);
@@ -683,6 +689,9 @@ body.show10 .wall .cell{opacity:0}
       if (ev === "pong" && d.id === me8) {   // difference between the two clocks: the quickest round trips tell it best
         pings.push({ rtt: now - d.a, off: (now + d.a) / 2 - d.b, pc: d.pc, at: now }); pings = pings.filter(function (x) { return x.pc === d.pc && now - x.at < 90000; });
         var s = pings.slice().sort(function (x, y) { return x.rtt - y.rtt; }).slice(0, 3); clockOff = { pc: d.pc, off: s.reduce(function (t, x) { return t + x.off; }, 0) / s.length };
+      } else if (ev === "sp" && d.to === me8) {   // buttons of son.html: pause, play, next (one screen only does it)
+        if (mix.on || ["pause", "play", "next"].indexOf(d.what) < 0) return;
+        spOrder(d.what).then(function (ok) { if (ok && d.what !== "next") { progress.ms += progress.playing ? Date.now() - progress.at : 0; progress.at = Date.now(); progress.playing = d.what === "play"; } link.send("spr", { ok: ok }); ping(); setTimeout(function () { pollSpotify().then(ping); }, 900); }, function () { link.send("spr", { ok: false }); });
       } else if (ev === "mix") {
         if (!clockOff || clockOff.pc !== d.pc) ping();
         mixMessage(d, clockOff && clockOff.pc === d.pc ? clockOff.off : null);
@@ -693,7 +702,7 @@ body.show10 .wall .cell{opacity:0}
     }, function (up) { if (up) for (var i = 0; i < 6; i++) setTimeout(ping, i * 300); });
     setInterval(ping, 5000);
   }
-  function ping() { if (link) link.send("ping", { id: me8, a: performance.now(), mix: 1 }); }
+  function ping() { if (link) link.send("ping", { id: me8, a: performance.now(), mix: 1, sp: { c: !!sp, mod: !!(sp && sp.mod), on: progress.playing, name: track ? track.name : "" } }); }
   function newScene(id) {
     var h = NYShow.hash(String(id || Math.random())), b = document.body.dataset; show.song(id || "none"); if (link) link.send("song", {});
     var ink = ["sun", "white", "c1", "grad", "c2", "sun"][(h >>> 4) % 6]; if (ink === b.ink) ink = ink === "sun" ? "white" : "sun"; b.ink = ink;
