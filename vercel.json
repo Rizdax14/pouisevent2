@@ -58,5 +58,11 @@
         }
       ]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/newyear/photo-purge",
+      "schedule": "0 4 * * *"
+    }
   ]
 }

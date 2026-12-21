@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Photos du Nouvel An</title>
+<link rel="stylesheet" href="/newyear27/style.css?v=3">
+<style>html{touch-action:auto}body{padding:24px 16px 60px}main{display:block;max-width:900px;margin:auto}h1{font-size:28px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.bar .btn{width:auto;margin:0;min-height:46px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.ph{position:relative;background:#2e2f23;border-radius:10px;overflow:hidden}.ph img{width:100%;aspect-ratio:1;object-fit:cover}
+.ph.off img{opacity:.25}.ph p{padding:6px 8px;font-size:13px}.ph button{width:100%;min-height:42px;border:0;background:var(--pink);color:var(--night);font:700 14px "Libre Bodoni",serif;cursor:pointer}
+.ph.off button{background:var(--lagoon)}</style>
+</head>
+<body>
+<main>
+  <h1>Photos du Nouvel An</h1>
+  <form id="f"><label>Clé admin<input id="k" type="password" autocomplete="current-password" required></label><button class="btn">Voir les photos</button></form>
+  <p id="m" class="lead" role="status"></p>
+  <div class="bar" id="bar" hidden><a class="btn" href="/newyear27/tv.html" target="_blank">Ouvrir l'écran du bar</a><button class="btn" id="dl" type="button">Tout télécharger</button></div>
+  <div class="grid" id="g"></div>
+</main>
+<script>
+(function () {
+  var STORE = "bl_admin_key", $ = function (i) { return document.getElementById(i); }, key = "", photos = [];
+  function api(path, body) {
+    return fetch("/api/newyear/" + path, { method: body ? "POST" : "GET", headers: { "x-insta-admin-key": key, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Erreur"); return j; }); });
+  }
+  function render() {
+    var on = photos.filter(function (p) { return !p.hidden; }).length;
+    $("m").textContent = photos.length + " photo" + (photos.length > 1 ? "s" : "") + ", " + on + " à l'écran.";
+    $("g").replaceChildren.apply($("g"), photos.slice().reverse().map(function (p) {
+      var d = document.createElement("div"), img = document.createElement("img"), t = document.createElement("p"), b = document.createElement("button");
+      d.className = "ph" + (p.hidden ? " off" : ""); img.src = p.url; img.loading = "lazy"; img.alt = "";
+      t.textContent = (p.name || "Sans prénom") + " · " + new Date(p.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      b.textContent = p.hidden ? "Remettre à l'écran" : "Retirer de l'écran";
+      b.onclick = function () { b.disabled = true; api("photo-hide", { id: p.id, hidden: !p.hidden }).then(load).catch(function (e) { alert(e.message); b.disabled = false; }); };
+      d.append(img, t, b); return d;
+    }));
+  }
+  function load() { return api("photos?all=1").then(function (j) { photos = j.photos; render(); }); }
+  function start(k) {
+    key = k;
+    load().then(function () { try { localStorage.setItem(STORE, k); } catch (e) {} $("f").hidden = true; $("bar").hidden = false; setInterval(function () { load().catch(function () {}); }, 10000); })
+      .catch(function (e) { $("m").textContent = e.message; });
+  }
+  $("dl").onclick = async function () {
+    this.disabled = true;
+    for (var i = 0; i < photos.length; i++) {
+      var p = photos[i], blob = await (await fetch(p.url)).blob(), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "nouvel-an-" + String(i + 1).padStart(3, "0") + (p.name ? "-" + p.name.replace(/[^\p{L}\d]+/gu, "-") : "") + ".jpg";
+      a.click(); URL.revokeObjectURL(a.href); await new Promise(function (r) { setTimeout(r, 400); });
+    }
+    this.disabled = false;
+  };
+  $("f").onsubmit = function (e) { e.preventDefault(); start($("k").value.trim()); };
+  var saved = null; try { saved = localStorage.getItem(STORE); } catch (e) {}
+  if (saved) { $("k").value = saved; start(saved); }
+})();
+</script>
+</body>
+</html>

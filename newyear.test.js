@@ -108,3 +108,49 @@ test("list: admin key required; settles a payment whose buyer never came back", 
   assert.strictEqual(res.body.places, 2);
   assert.strictEqual(res.body.tickets[0].guests[0].first_name, "Tom");
 });
+
+// ── photo wall ──
+const photos = require("./lib/newyear/photos");
+const JPEG = "data:image/jpeg;base64," + Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(2000, 1)]).toString("base64");
+
+test("photo upload: needs the code from the bar's QR and a real JPEG", async () => {
+  process.env.NEWYEAR_PHOTO_CODE = "code-du-bar-123";
+  assert.strictEqual(photos.parseUpload({ code: "nope", image: JPEG }).status, 403);
+  assert.strictEqual(photos.parseUpload({ code: "code-du-bar-123", image: "data:image/png;base64,AAAA" }).status, 400);
+  assert.strictEqual(photos.parseUpload({ code: "code-du-bar-123", image: "data:image/jpeg;base64," + Buffer.alloc(2000, 1).toString("base64") }).status, 400);
+  const ok = photos.parseUpload({ code: "code-du-bar-123", image: JPEG, name: "  Léa <b> " });
+  assert.strictEqual(ok.name, "Léa b");
+  delete process.env.NEWYEAR_PHOTO_CODE;
+  assert.strictEqual(photos.parseUpload({ code: "", image: JPEG }).status, 403);
+});
+
+test("photo upload: stores the file then the row", async () => {
+  process.env.NEWYEAR_PHOTO_CODE = "code-du-bar-123";
+  const seen = [];
+  global.fetch = async (url, opts = {}) => { seen.push(`${opts.method} ${String(url).replace(/.*supabase\.co/, "")}`); return reply(201, [{}]); };
+  const res = await run(photos.upload, { method: "POST", body: { code: "code-du-bar-123", image: JPEG, name: "Léa" } });
+  assert.strictEqual(res.code, 201);
+  assert.match(seen[0], /^POST \/storage\/v1\/object\/newyear-photos\/[0-9a-f-]{36}\.jpg$/);
+  assert.match(seen[1], /^POST \/rest\/v1\/newyear_photos/);
+});
+
+test("photo list and hide: admin key only", async () => {
+  assert.strictEqual((await run(photos.list, { method: "GET" })).code, 401);
+  assert.strictEqual((await run(photos.hide, { method: "POST", body: { id: ID } })).code, 401);
+  global.fetch = async () => reply(200, [{ id: ID, path: ID + ".jpg", name: "Léa", hidden: false }]);
+  const res = await run(photos.list, { method: "GET", headers: KEY });
+  assert.match(res.body.photos[0].url, /\/object\/public\/newyear-photos\//);
+});
+
+test("photo purge: cron secret required, nothing erased before 31 January 2027", async () => {
+  process.env.CRON_SECRET = "cron-secret-1234567890";
+  let calls = 0;
+  global.fetch = async (u, o = {}) => { calls++; return reply(200, o.method ? null : [{ id: ID, path: ID + ".jpg" }]); };
+  assert.strictEqual((await run(photos.purge, { method: "GET" })).code, 401);
+  Date.now = () => photos.PURGE_FROM - 1;
+  assert.strictEqual((await run(photos.purge, { method: "GET", headers: { authorization: "Bearer cron-secret-1234567890" } })).body.purged, 0);
+  assert.strictEqual(calls, 0);
+  Date.now = () => photos.PURGE_FROM;
+  assert.strictEqual((await run(photos.purge, { method: "GET", headers: { authorization: "Bearer cron-secret-1234567890" } })).body.purged, 1);
+  assert.strictEqual(calls, 3);
+});
