@@ -16,8 +16,9 @@ body.setup,body.mouse{cursor:auto}
 @property --c3{syntax:"<color>";inherits:true;initial-value:#ffcf6b}
 :root{transition:--c1 2.5s,--c2 2.5s,--c3 2.5s}
 .bg{position:fixed;inset:0;overflow:hidden;background:#0d0d09}
-.bg-img{position:absolute;inset:-8%;background:url(/newyear27/fond.webp) 50% 58%/cover;filter:saturate(1.25) brightness(.78);animation:kb 32s ease-in-out infinite;will-change:transform}
-@keyframes kb{0%,100%{transform:scale(1.03) translate(0,0) rotate(0)}25%{transform:scale(1.1) translate(-1.6%,.8%) rotate(-.6deg)}50%{transform:scale(1.16) translate(.6%,1.8%) rotate(0)}75%{transform:scale(1.09) translate(1.8%,.4%) rotate(.6deg)}}
+.bg-img,.bg-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:32% 16%;filter:saturate(1.2) brightness(.8)}
+.bg-img{background:url(/newyear27/fond16.webp) 32% 16%/cover}
+.bg-vid{opacity:0;transition:opacity 1.2s}.bg-vid.on{opacity:1}
 .bg-wash{position:absolute;inset:-10%;mix-blend-mode:color;opacity:.38;
   background:radial-gradient(45% 60% at 18% 25%,var(--c1),transparent 70%),radial-gradient(45% 60% at 82% 75%,var(--c2),transparent 70%),radial-gradient(40% 50% at 55% 40%,var(--c3),transparent 70%);animation:drift 22s ease-in-out infinite}
 @keyframes drift{0%,100%{transform:translate(0,0) rotate(0)}33%{transform:translate(3%,-2%) rotate(4deg)}66%{transform:translate(-3%,2%) rotate(-4deg)}}
@@ -41,9 +42,9 @@ body.setup,body.mouse{cursor:auto}
 
 /* photos */
 /* two polaroids in Instagram post format (4:5), the logo and the QR code between them */
-.tv-photo{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 1vw}
+.tv-photo{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 1vw;background:linear-gradient(90deg,rgba(18,19,13,.5),transparent 30%,transparent 70%,rgba(18,19,13,.5));-webkit-backdrop-filter:none;backdrop-filter:none}
 .slot{position:relative;height:100%;display:flex;align-items:center;justify-content:center}
-.mid{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:3vh;width:26vh}
+.mid{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;align-self:end;margin-bottom:5vh;width:26vh}
 .card{position:absolute;display:flex;flex-direction:column;align-items:center;padding:1vh 1vh 0;background:var(--cream);box-shadow:0 2vh 5vh rgba(0,0,0,.55);opacity:0;transform:scale(.94) rotate(var(--r));transition:opacity .9s,transform 1.2s cubic-bezier(.2,.8,.2,1)}
 .card.on{opacity:1;transform:scale(1) rotate(var(--r))}
 .card img,.card .ph{display:block;width:33.6vh;height:42vh;object-fit:cover}
@@ -54,7 +55,7 @@ body.setup,body.mouse{cursor:auto}
 
 /* playlist */
 .music{display:flex;flex-direction:column;padding:5vh 2.2vh 2vh}
-.logo{width:100%;opacity:.95}
+.logo{width:19vh;margin:0 0 1vh;opacity:.95}
 .now{display:flex;gap:1.6vh;align-items:center;margin-top:1.4vh}
 .now img{width:15vh;height:15vh;border-radius:1vh;object-fit:cover;box-shadow:0 1vh 3vh rgba(0,0,0,.5),0 0 4vh color-mix(in srgb,var(--c1) 60%,transparent);animation:spinIn .8s cubic-bezier(.2,.9,.3,1.3)}
 @keyframes spinIn{from{transform:scale(.6) rotate(-12deg);opacity:0}}
@@ -88,7 +89,7 @@ body.setup,body.mouse{cursor:auto}
 .lyrics .none{font-size:4vh;opacity:.6;font-style:italic}
 
 /* countdown + QR */
-.tv-count{display:flex;align-items:center;justify-content:center;padding:2vh 1.4vw;min-width:0}
+.tv-count{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4vh 1.4vw 2vh;min-width:0}
 .clock{flex:1;min-width:0;text-align:center;color:var(--sun);text-shadow:0 0 3vh color-mix(in srgb,var(--c1) 55%,transparent),0 0 1.2vh rgba(255,207,107,.5);transform:scale(var(--pump,1));margin-bottom:6vh}
 .clock small{display:block;color:var(--cream);font-size:3vh;letter-spacing:.12em;text-transform:uppercase;text-shadow:none}
 .clock strong{display:block;font-size:11vh;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -116,16 +117,16 @@ body.setup,body.mouse{cursor:auto}
 </style>
 </head>
 <body class="setup">
-<div class="bg" aria-hidden="true"><div class="bg-img"></div><div class="bg-wash"></div><div class="beams"><i></i><i></i><i></i></div><div class="bg-flash" id="flash"></div><div class="bg-grain"></div></div>
+<div class="bg" aria-hidden="true"><div class="bg-img"></div><video class="bg-vid" id="bgv" src="/newyear27/fond.mp4" autoplay muted loop playsinline preload="auto" oncanplay="this.classList.add('on');this.play().catch(()=>{})"></video><div class="bg-wash"></div><div class="beams"><i></i><i></i><i></i></div><div class="bg-flash" id="flash"></div><div class="bg-grain"></div></div>
 <div class="wall">
   <section class="cell tv-photo" id="stage"><div class="sparks" id="sparks"></div>
     <div class="slot" id="slot0"></div>
-    <div class="mid"><img class="logo" src="/newyear27/titre.webp" alt="Nouvel An"><div class="qr"><div id="qr"></div><b>Prends ta photo</b>Elle s'affiche ici</div></div>
+    <div class="mid"><div class="qr"><div id="qr"></div><b>Prends ta photo</b>Elle s'affiche ici</div></div>
     <div class="slot" id="slot1"></div></section>
   <section class="cell music" id="music"><span class="label">En ce moment</span>
     <div id="music-body" class="connect">Spotify n'est pas connecté.</div></section>
   <section class="cell lyrics" id="lyrics"><span class="label">Karaoké</span><p class="none">Les paroles s'affichent ici.</p></section>
-  <section class="cell tv-count"><div class="clock" id="clock"></div><div class="eq" id="eq"></div></section>
+  <section class="cell tv-count"><img class="logo" src="/newyear27/titre.webp" alt="Nouvel An"><div class="clock" id="clock"></div><div class="eq" id="eq"></div></section>
 </div>
 <div class="final" id="final"></div>
 <div class="confetti" id="confetti"></div>
