@@ -48,13 +48,15 @@ body.setup,body.mouse{cursor:auto}
 
 /* lyrics */
 .lyrics{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 3vw 1vh;text-align:center}
-.lyrics p{transition:all .35s;line-height:1.2}
-.lyrics .prev{font-size:3.6vh;opacity:.35}
+.lyrics p{line-height:1.2}
 .lyrics .cur{margin:1.2vh 0;font-size:7.6vh;font-weight:700;color:var(--sun);text-shadow:0 0 3vh rgba(255,207,107,.4)}
-.lyrics .nxt{font-size:4.4vh;opacity:.6}
-.lyrics .nxt2{font-size:3.4vh;opacity:.3}
-.lyrics .prev,.lyrics .nxt,.lyrics .nxt2{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.lyrics .cur.long{font-size:6vh}.lyrics .cur.xlong{font-size:4.8vh}
+/* the lyrics scroll like a roll: the sung line glides to the middle and fills with gold as it is sung */
+.lyr-view{position:absolute;inset:5vh 2vw 1vh;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)}
+.lyr-track{position:absolute;left:0;right:0;top:0;transition:transform .8s cubic-bezier(.22,.9,.25,1);will-change:transform}
+.lyr-track p{padding:.4vh 0;font-size:7vh;font-weight:700;line-height:1.12;color:var(--cream);opacity:.25;transform:scale(.58);transition:transform .8s cubic-bezier(.22,.9,.25,1),opacity .8s}
+.lyr-track p.long{font-size:5.6vh}.lyr-track p.xlong{font-size:4.6vh}
+.lyr-track p.near{opacity:.55;transform:scale(.66)}
+.lyr-track p.on{opacity:1;transform:scale(1);color:transparent;background:linear-gradient(90deg,var(--sun) var(--p,0%),rgba(251,238,221,.8) calc(var(--p,0%) + 8%));-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 2.2vh rgba(255,207,107,.35))}
 .lyrics .none{font-size:4vh;opacity:.6;font-style:italic}
 
 /* countdown + QR */
@@ -332,9 +334,25 @@ body.setup,body.mouse{cursor:auto}
     cache[t.id] = lines = got ? parseLrc(got.syncedLyrics) : [];
     renderLyrics(-2);
   }
-  var shown = null;
+  var shown = null, builtFor = null, curIdx = -3;
+  function buildLyrics() {
+    $("lyrics").innerHTML = '<span class="label">Karaoké</span><div class="lyr-view" id="lyrView"><div class="lyr-track" id="lyrTrack">' +
+      lines.map(function (l) { return '<p class="' + (l.s.length > 70 ? "xlong" : l.s.length > 42 ? "long" : "") + '">' + (l.s ? esc(l.s) : "♪") + "</p>"; }).join("") + "</div></div>";
+    builtFor = track.id + ":" + lines.length; curIdx = -3; shown = null;
+  }
+  function setLine(i) {
+    if (i === curIdx) return; curIdx = i;
+    var ps = $("lyrTrack").children, c = Math.max(i, 0);
+    for (var k = 0; k < ps.length; k++) {
+      var cls = (lines[k].s.length > 70 ? "xlong" : lines[k].s.length > 42 ? "long" : "") + (k === i ? " on" : Math.abs(k - c) === 1 || (i < 0 && k === 0) ? " near" : "");
+      if (ps[k].className !== cls) ps[k].className = cls;
+      if (k !== i) ps[k].style.removeProperty("--p");
+    }
+    var p = ps[c]; $("lyrTrack").style.transform = "translateY(" + ($("lyrView").clientHeight * 0.5 - p.offsetTop - p.offsetHeight / 2) + "px)";
+  }
+  addEventListener("resize", function () { curIdx = -3; });
   function renderLyrics(i) {
-    var box = $("lyrics");
+    var box = $("lyrics"); builtFor = null;
     if (!track) { if (shown !== "idle") { shown = "idle"; box.innerHTML = '<span class="label">Karaoké</span><p class="none">Les paroles s\'affichent ici.</p>'; } return; }
     if (!lines.length) { if (shown !== "none" + track.id) { shown = "none" + track.id; box.innerHTML = '<span class="label">Karaoké</span><p class="cur">' + esc(track.name) + '</p><p class="none">' + esc(artists(track)) + "</p>"; } return; }
     if (shown === i) return; shown = i;
@@ -344,7 +362,15 @@ body.setup,body.mouse{cursor:auto}
   function frame() {
     var pos = progress.ms + (progress.playing ? Date.now() - progress.at : 0) + offset;
     var pb = $("pbar"); if (pb) pb.style.width = Math.min(100, (pos / progress.dur) * 100) + "%";
-    if (track && lines.length) { var i = -1; while (i + 1 < lines.length && lines[i + 1].t <= pos) i++; renderLyrics(i); } else renderLyrics(-2);
+    if (track && lines.length) {
+      var i = -1; while (i + 1 < lines.length && lines[i + 1].t <= pos) i++;
+      if (builtFor !== track.id + ":" + lines.length) buildLyrics();
+      setLine(i);
+      if (i >= 0) {   // the gold fill runs over the line, finishing a little before the next one
+        var a = lines[i].t, b = lines[i + 1] ? lines[i + 1].t : a + 4000, pc = Math.max(0, Math.min(100, (pos - a) / ((b - a) * 0.85) * 100));
+        var on = $("lyrTrack").children[i]; if (on) on.style.setProperty("--p", pc.toFixed(1) + "%");
+      }
+    } else renderLyrics(-2);
     requestAnimationFrame(frame);
   }
   // fine-tune the karaoke timing with the keyboard: + or - (a quarter of a second)
