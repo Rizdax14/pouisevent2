@@ -1,5 +1,5 @@
 (function () {
-  var PRICE = 35, MAX = 10, SALES_END = Date.parse("2026-12-25T00:00:00+01:00");
+  var PRICE = 35, MAX = 10, SALES_END = Date.parse("2026-12-28T00:00:00+01:00");
   var $ = function (id) { return document.getElementById(id); };
   var form = $("form"), pay = $("pay"), guests = $("guests"), places = 1;
 
