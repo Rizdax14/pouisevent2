@@ -5,18 +5,32 @@
 <title>Liste d'entrée du Nouvel An</title>
 <link rel="stylesheet" href="/newyear27/style.css?v=1">
 <style>body{padding:28px 20px 60px}main{display:block;max-width:640px;margin:auto}h1{font-size:30px;line-height:1.2}ol{margin:20px 0 0 1.6em}li{padding:8px 0;border-bottom:1px solid var(--line)}li span{display:block;font-size:14px;opacity:.8;overflow-wrap:anywhere}
-@media print{body{background:#fff;color:#000}form,button{display:none!important}}</style>
+.sort{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px;font-size:16px}.sort[hidden]{display:none}.sort button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font:700 15px "Libre Bodoni",serif;cursor:pointer}.sort button[aria-pressed=true]{background:var(--lagoon);border-color:var(--lagoon);color:var(--night)}
+@media print{body{background:#fff;color:#000}form,button,.sort{display:none!important}}</style>
 </head>
 <body>
 <main>
   <h1>Liste d'entrée du Nouvel An</h1>
   <form id="f"><label>Clé admin<input id="k" type="password" autocomplete="current-password" required></label><button class="btn">Voir la liste</button></form>
   <p id="m" class="lead" role="status" style="margin-top:20px"></p>
+  <div class="sort" id="s" role="group" aria-label="Ranger la liste" hidden>Ranger par <button type="button" data-by="first">Prénom</button><button type="button" data-by="last">Nom</button><button type="button" data-by="paid">Date de paiement</button></div>
   <ol id="l"></ol>
 </main>
 <script>
 (function () {
   var STORE = "bl_admin_key", $ = function (i) { return document.getElementById(i); };
+  var people = [], by = "first"; try { by = localStorage.getItem("ny_list_sort") || by; } catch (e) {}
+  function when(d) { return d ? "payé le " + new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }) : ""; }
+  function show() {
+    var name = function (a, b, x, y) { return a[x].localeCompare(b[x], "fr") || a[y].localeCompare(b[y], "fr"); };
+    // by date: the latest payment first, and the people of the same order stay together, buyer first
+    var list = people.slice().sort(function (a, b) { return by === "paid" ? b.at - a.at || a.order - b.order || a.rank - b.rank : by === "last" ? name(a, b, "last", "first") : name(a, b, "first", "last"); });
+    document.querySelectorAll("[data-by]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.by === by)); });
+    $("l").replaceChildren.apply($("l"), list.map(function (p) {
+      var li = document.createElement("li"), s = document.createElement("span"); li.textContent = by === "last" ? p.last.toUpperCase() + " " + p.first : p.first + " " + p.last.toUpperCase(); s.textContent = [p.by, p.date].filter(Boolean).join(", "); li.appendChild(s); return li;
+    }));
+  }
+  document.querySelectorAll("[data-by]").forEach(function (b) { b.onclick = function () { by = b.dataset.by; try { localStorage.setItem("ny_list_sort", by); } catch (e) {} show(); }; });
   async function load(key) {
     $("m").textContent = "Vérification des paiements…";
     try {
@@ -26,14 +40,11 @@
       try { localStorage.setItem(STORE, key); } catch (e) {}
       $("m").textContent = j.places + " place" + (j.places > 1 ? "s" : "") + " payée" + (j.places > 1 ? "s" : "") + ", " + j.total_cents / 100 + " €" +
         (j.unchecked ? ". " + j.unchecked + " commande(s) non vérifiée(s) : recharge la page." : "");
-      var people = [];
-      j.tickets.forEach(function (t) {
-        [t].concat(t.guests).forEach(function (p, i) { people.push({ n: p.first_name + " " + p.last_name.toUpperCase(), by: i ? "payé par " + t.first_name + " " + t.last_name : t.email }); });
+      people = [];
+      j.tickets.forEach(function (t, n) {
+        [t].concat(t.guests).forEach(function (p, i) { people.push({ first: p.first_name, last: p.last_name, at: Date.parse(t.paid_at) || 0, order: n, rank: i, date: when(t.paid_at), by: i ? "invité par " + t.first_name + " " + t.last_name : t.email }); });
       });
-      people.sort(function (a, b) { return a.n.localeCompare(b.n, "fr"); });
-      $("l").replaceChildren.apply($("l"), people.map(function (p) {
-        var li = document.createElement("li"), s = document.createElement("span"); li.textContent = p.n; s.textContent = p.by; li.appendChild(s); return li;
-      }));
+      $("s").hidden = !people.length; show();
     } catch (e) { $("m").textContent = e.message || "Liste indisponible."; }
   }
   $("f").onsubmit = function (e) { e.preventDefault(); load($("k").value.trim()); };
