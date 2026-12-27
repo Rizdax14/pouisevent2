@@ -347,7 +347,9 @@
   function moveTime(clip, x) { var a = clip.acc, N = a.length, k = Math.floor(x), f = x - k, i = mod(k, N), t0 = a[i], t1 = i + 1 < N ? a[i + 1] : a[0] + clip.len; return { t: mod(t0 + (t1 - t0) * f, clip.len), slope: t1 - t0 }; }
   function gearOf(clip, period) { var m = clip.len / clip.acc.length * 1000 / period, best = 1, bd = 9; [0.25, 0.5, 1, 2].forEach(function (z) { var d = Math.abs(Math.log2(m * z)); if (d < bd) { bd = d; best = z; } }); return best; }   // one move every 1/gear beat
   function Dj(videos, clips) { this.v = videos; this.clips = clips; this.cur = 0; this.order = [0]; this.idx = [-1, -1]; this.phrase = null; this.want = 0; this.rate = 1; this.err = 0; this.nextAt = 0; this.readyAt = 0; this.cuts = 0; this.due = false; this.wasCalm = false; }
-  Dj.prototype.load = function (slot, i) { if (this.idx[slot] === i) return; this.idx[slot] = i; var v = this.v[slot]; v.src = this.clips[i].src; v.load(); v.play().catch(function () {}); };
+  Dj.prototype.load = function (slot, i) { if (this.idx[slot] === i) return; this.idx[slot] = i; var v = this.v[slot]; v.src = this.light ? this.clips[i].src.replace(".mp4", "l.mp4") : this.clips[i].src; v.load(); v.play().catch(function () {}); };
+  // slow computer: small videos (960x540). The big one on screen stays until the next bar, so the change is not seen
+  Dj.prototype.setLight = function (on) { if (!!this.light === on) return; this.light = on; if (this.idx[0] < 0) return; this.idx[1 - this.cur] = -1; this.nextAt = 0; this.readyAt = Infinity; this.due = true; };
   Dj.prototype.start = function () { this.load(0, 0); this.v[0].classList.add("on"); };
   // like a TV director: cuts on the "1" of a phrase, or right on the drop. hot = energetic loop, soft = quiet one
   Dj.prototype.frame = function (now, b, period, ph, bar, calm, seed, drop) {
@@ -377,6 +379,7 @@
     err = mod(m.t - v.currentTime + step / 2, step) - step / 2;   // late (+) or early (-), any of his moves will do
     if (s === this.cur) this.err = err;
     var r = clamp(m.slope * z * 1000 / period + clamp(err * 1.6, -0.35, 0.35), 0.45, 2.2);
+    if (this.light) { var w = this.rateAt = this.rateAt || [0, 0]; if (now - w[s] < 300) return; w[s] = now; }   // each change of speed costs a little
     if (Math.abs(r - v.playbackRate) > 0.015) v.playbackRate = Math.round(r * 100) / 100; if (s === this.cur) this.rate = v.playbackRate;
   };
 

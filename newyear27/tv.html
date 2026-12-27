@@ -181,6 +181,8 @@ body.show10 .wall .cell{opacity:0}
 .hear{position:fixed;left:50%;bottom:3vh;z-index:7;transform:translateX(-50%);padding:1.6vh 3vh;border:0;border-radius:6vh;background:var(--sun);color:var(--night);font:700 2.6vh/1.2 "Libre Bodoni",serif;cursor:pointer;box-shadow:0 1vh 4vh rgba(0,0,0,.6)}
 .hear small{display:block;margin-top:.4vh;font-weight:400;font-size:1.8vh}
 .hear[hidden]{display:none}
+/* very slow computer: fewer blurs */
+body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .beams{display:none}
 .slot,.lyr-view,.logo{will-change:transform}
 </style>
 </head>
@@ -210,7 +212,7 @@ body.show10 .wall .cell{opacity:0}
 </div>
 <button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
-<script src="/newyear27/show.js?v=7"></script>
+<script src="/newyear27/show.js?v=8"></script>
 <script src="/newyear27/mix.js?v=2"></script>
 <script src="/newyear27/link.js?v=1"></script>
 <script>
@@ -708,7 +710,7 @@ body.show10 .wall .cell{opacity:0}
     var ink = ["sun", "white", "c1", "grad", "c2", "sun"][(h >>> 4) % 6]; if (ink === b.ink) ink = ink === "sun" ? "white" : "sun"; b.ink = ink;
     b.type = ["bold", "italic", "caps", "bold"][(h >>> 8) % 4];
   }
-  if (q.get("demo") || q.has("mix")) { window.nyShow = show; window.nyMix = mix; }
+  if (q.get("demo") || q.has("mix")) { window.nyShow = show; window.nyMix = mix; window.nyWatch = function () { return { lite: lite, fps: Math.round(watch.fps), part: +(watch.part || 0).toFixed(2), src: document.querySelector(".bg-vid.on").src.split("/").pop() }; }; }
 
   // ══ Fireworks (announcements, last seconds, midnight) ══
   var fw = $("fw"), fwg = fw.getContext("2d"), parts = [], rings = [];
@@ -856,6 +858,29 @@ body.show10 .wall .cell{opacity:0}
     b.hidden = ok || Math.abs(MIDNIGHT - now()) < 300000 || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !(Date.now() < hearUntil || document.body.classList.contains("mouse"));
     $("bpm").textContent = bpm ? "· " + bpm + " BPM" : "";
   }
+  // ══ The screen adapts to the computer: it counts the images of the video really shown, and takes the small videos if some are missing ══
+  // 0 = sharp videos, 1 = light videos, 2 = light videos and fewer blurs. The V key changes it by hand; ?net and ?leger too
+  var LITE = "ny_lite", lite = 0, liteAuto = true, watch = { bad: 0, t: 0, raf: 0, seen: 0, want: 0, v: null, m: 0, p: 0 };
+  function setLite(n, keep) { lite = n; dj.setLight(n > 0); document.body.classList.toggle("lite2", n > 1); watch.bad = 0; watch.t = 0; if (keep) store(LITE, String(n)); }
+  function watchVideo(v) {
+    if (!v.requestVideoFrameCallback) return;
+    v.requestVideoFrameCallback(function (n, d) {
+      if (v.classList.contains("on")) {
+        var dm = d.mediaTime - watch.m; if (watch.v === v && dm > 0 && dm < 1) { watch.want += dm * 24; watch.seen += Math.min(d.presentedFrames - watch.p, Math.round(dm * 24)); }
+        watch.v = v; watch.m = d.mediaTime; watch.p = d.presentedFrames;
+      }
+      watchVideo(v);
+    });
+  }
+  function watchFps(t) {   // checked every 4 s; two bad results in a row are needed
+    if (!watch.born) watch.born = t; if (t - watch.born < 6000) return;   // the start of the page is always heavy
+    watch.raf++; if (!watch.t || document.hidden || t - watch.last > 1000) { watch.t = t; watch.raf = watch.seen = watch.want = 0; watch.last = t; return; }
+    watch.last = t; if (t - watch.t < 4000) return;
+    var fps = watch.raf * 1000 / (t - watch.t), part = watch.want > 20 ? watch.seen / watch.want : 1; watch.fps = fps; watch.part = part; watch.t = t; watch.raf = watch.seen = watch.want = 0;
+    var bad = lite === 0 ? part < 0.88 || fps < 40 : lite === 1 && (fps < 26 || part < 0.7); watch.bad = bad ? watch.bad + 1 : 0;
+    if (liteAuto && watch.bad >= 2 && !(Math.abs(MIDNIGHT - now()) < 20000)) setLite(lite + 1, true);
+  }
+  document.addEventListener("keydown", function (e) { if (e.key.toLowerCase() !== "v" || e.target.tagName === "INPUT" || e.ctrlKey) return; liteAuto = false; setLite((lite + 1) % 3, true); toast(["Vidéos nettes", "Vidéos légères", "Vidéos légères, moins d'effets"][lite], 3500); });
   function buildEq() { var h = ""; for (var i = 0; i < 28; i++) h += "<i></i>"; $("eq").innerHTML = h; eqBars = Array.prototype.slice.call($("eq").children); }
   function pulse(v) { show.pulse(v); }
   // an error in one image must never stop the show: the next image is always booked first
@@ -866,7 +891,7 @@ body.show10 .wall .cell{opacity:0}
   function paint(t) {
     if (boost) { boost = 0; show.explode(); }
     if (!(fxN++ % 12)) { var cs = getComputedStyle(document.documentElement); cols = show.cols = ["--c1", "--c2", "--c3"].map(function (v) { return cs.getPropertyValue(v).trim() || "#fff"; }); }
-    show.frame(t, progress.playing);
+    show.frame(t, progress.playing); watchFps(t);
     var ear = show.ear, on = ear.on() && ear.silent < 1500, hit = show.hit, i;
     for (i = 0; i < eqBars.length; i++) eqBars[i].style.transform = "scaleY(" + (on ? Math.max(0.04, Math.pow(ear.bytes[2 + Math.round(Math.pow(i / eqBars.length, 2) * 180)] / 255, 1.5)) : 0.06 + 0.25 * hit).toFixed(3) + ")";
     // the room moves with the beat: the picture punches, the polaroids swing left and right. The texts never zoom (asked by Louis)
@@ -893,7 +918,7 @@ body.show10 .wall .cell{opacity:0}
     setInterval(function () { if (sp) showStale(); }, 1000); requestAnimationFrame(frame);
     clock.keep(); NYMix.loadLyrics().then(function (w) { mix.words = w; if (mix.on) mix.key = ""; }); Object.keys(NYMix.MIX.songs).forEach(function (k) { var im = mix["im" + k] = new Image(); im.crossOrigin = "anonymous"; im.src = NYMix.MIX.songs[k].art; });
     if (q.has("mix")) mixStart(performance.now() - (Number(q.get("mix")) || 0) * 1000, false);   // ?mix=250 : see the mix from its 250th second, without sound
-    startLink(); newScene("start"); buildEq(); dj.start(); if (load(MIC) !== "0") { startMic(); setInterval(hearing, 500); } requestAnimationFrame(ambiance);
+    startLink(); newScene("start"); buildEq(); if (q.has("net")) { liteAuto = false; setLite(0, true); } else setLite(q.has("leger") ? 1 : Math.min(2, Number(load(LITE)) || 0), q.has("leger")); dj.start(); watchVideo($("bgv0")); watchVideo($("bgv1")); if (load(MIC) !== "0") { startMic(); setInterval(hearing, 500); } requestAnimationFrame(ambiance);
   }
   async function start(k, cid) {
     key = k; $("m").textContent = "";
