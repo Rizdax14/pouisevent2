@@ -90,7 +90,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
   }
 
   // ══ The mix of midnight: the file stays on this PC (browser storage), and starts alone so that its midnight is the real one ══
-  var Q = new URLSearchParams(location.search), M = NYMix.MIX, clock = new NYMix.Clock().keep(), buf = null, playing = null, oldTv = -1e9, mixAt = 0, spec = null, spot = null, over = false, saidAt = 0;
+  var Q = new URLSearchParams(location.search), M = NYMix.MIX, clock = new NYMix.Clock().keep(), buf = null, playing = null, oldTv = -1e9, mixAt = 0, spec = null, spot = null, over = false, saidAt = 0, twin = -1e9;
   // ?minuit=60 : for a test, midnight in 60 seconds
   var MIDNIGHT = Q.get("minuit") ? Date.now() + Number(Q.get("minuit")) * 1000 : Date.parse("2027-01-01T00:00:00+01:00"), START = MIDNIGHT - M.zero * 1000;
   function db(mode, fn) {
@@ -112,10 +112,10 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
   function play(from, wait, real) {
     stop(true); var s = ctx.createBufferSource(), an = ctx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.7; s.buffer = buf; s.connect(an); an.connect(ctx.destination);
     var t0 = ctx.currentTime + wait; s.start(t0, from); playing = { src: s, an: an, t0: t0, from: from, real: real, bytes: new Uint8Array(512) }; spot = null; mixAt = 0; sentAt = 0;
-    s.onended = function () { if (playing && playing.src === s) { playing = null; if (real) over = true; link.send("mix", { s: "stop" }); mixStatus(); } };
+    s.onended = function () { if (playing && playing.src === s) { playing = null; if (real) over = true; link.send("mix", { s: "stop", pc: pc }); mixStatus(); } };
     mixStatus();
   }
-  function stop(quiet) { if (!playing) return; var p = playing; playing = null; p.src.onended = null; try { p.src.stop(); } catch (e) {} if (!quiet) { if (p.real) over = true; link.send("mix", { s: "stop" }); } mixStatus(); }
+  function stop(quiet) { if (!playing) return; var p = playing; playing = null; p.src.onended = null; try { p.src.stop(); } catch (e) {} if (!quiet) { if (p.real) over = true; link.send("mix", { s: "stop", pc: pc }); } mixStatus(); }
   // when (clock of this page, ms) the first second of the mix came out of the speakers
   function zeroOf(p) {
     var o = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null, now = performance.now(), a = now - (ctx.currentTime - (ctx.outputLatency || 0) - p.t0 + p.from) * 1000;
@@ -139,9 +139,9 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
     if (!buf) return; var p = playing, on = p && ctx.currentTime >= p.t0, wait = (START - clock.now()) / 1000, tv = performance.now() - seenTv < 12000, asleep = ctx.state !== "running";
     $("mwake").hidden = !asleep; $("mstop").hidden = !p; $("mback").hidden = !(over && !p && wait < 0 && wait > -M.over); $("mtry").hidden = !!p || (wait < 60 && wait > -M.over); $("mpick").hidden = !!p;
     $("mbig").textContent = on ? (p.real ? "" : "Répétition : ") + mmss(ctx.currentTime - p.t0 + p.from) : over || wait < -M.over ? "Mix terminé" : wait > 86400 ? "Départ dans " + Math.floor(wait / 86400) + " j " + Math.floor(wait % 86400 / 3600) + " h" : "Départ dans " + mmss(wait);
-    st("s3", asleep ? false : clock.ok ? true : null, asleep ? "Clique sur « Activer le mix » pour qu'il puisse partir tout seul." : clock.ok ? "Prêt, à l'heure exacte. Laisse cette page ouverte." : "Je vérifie l'heure exacte…");
+    st("s3", asleep || performance.now() - twin < 9000 ? false : clock.ok ? true : null, asleep ? "Clique sur « Activer le mix » pour qu'il puisse partir tout seul." : performance.now() - twin < 9000 ? "Le mix est aussi activé sur une autre page du son : ferme-la, sinon il jouera deux fois." : clock.ok ? "Prêt, à l'heure exacte. Laisse cette page ouverte." : "Je vérifie l'heure exacte…");
     if (performance.now() - oldTv < 12000) st("s4", false, "L'écran du bar est une ancienne version : recharge sa page (touche F5).");
-    else if (on) st("s4", spot ? spot.ok : null, !spot ? "Je demande à Spotify de se mettre en pause…" : spot.ok ? "Spotify est en pause, il reprendra après le mix." : "Mets Spotify en pause à la main. " + spWhy(spot.why));
+    else if (on) st("s4", spot ? spot.ok : null, !spot ? (tv ? "Je demande à Spotify de se mettre en pause…" : "L'écran du bar ne répond pas : mets Spotify en pause à la main.") : spot.ok ? "Spotify est en pause, il reprendra après le mix." : "Mets Spotify en pause à la main. " + spWhy(spot.why));
     else st("s4", tv ? true : null, tv ? "L'écran du bar est relié." : "J'attends l'écran du bar (ouvre tv.html là-bas).");
   }
   // Spotify buttons: the screen holds the connection, this page (even on a phone) only asks
@@ -163,7 +163,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
   $("mstop").onclick = function () { stop(); };
   $("mback").onclick = function () { ctx.resume(); over = false; mixTick(); };
   document.querySelectorAll("[data-from]").forEach(function (b) { b.onclick = function () { ctx.resume(); play(Number(b.dataset.from), 0.1, false); }; });
-  addEventListener("pagehide", function () { if (buf && link) link.send("mix", { s: "stop" }); });
+  addEventListener("pagehide", function () { if (buf && link) link.send("mix", { s: "stop", pc: pc }); });
   setInterval(function () { mixTick(); mixStatus(); }, 500);
   $("b").onclick = listen;
   addEventListener("beforeunload", function (e) { if (running || buf) e.preventDefault(); });   // avoids closing it by mistake during the party
@@ -176,6 +176,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
       link = new NYLink(k, function (ev, d) {
         if (ev === "ping") { seenTv = performance.now(); if (d.sp) { tvId = d.id; tvSp = d.sp; spShow(); } if (!d.mix) oldTv = seenTv;   // a screen opened before the mix existed
            if (running || buf) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
+        else if (ev === "mix" && d.pc !== pc && (d.s === "ready" || d.s === "play")) twin = performance.now();
         else if (ev === "song") ear.newSong();
         else if (ev === "spr") { spWait = 0; spBad = d.ok ? false : d.why || true; spShow(); }
         else if (ev === "spot") { if (d.ok || !spot || !spot.ok) spot = d; mixStatus(); }   // several screens may be open: one that paused Spotify is enough

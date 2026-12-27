@@ -728,27 +728,29 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
   ];
   var dj = new NYShow.Dj([$("bgv0"), $("bgv1")], CLIPS), show = new NYShow.Show({ canvas: $("fx"), dj: dj }), cols = show.cols, boost = 0, fxN = 0;
   // ══ The music plays on another PC: its page son.html sends the beat, we follow it (link.js) ══
-  var link = null, pings = [], clockOff = null, me8 = Math.random().toString(36).slice(2, 10);
+  var link = null, pings = [], clocks = {}, askedAt = -1e9, me8 = Math.random().toString(36).slice(2, 10);
   function startLink() {
     if (link || !window.NYLink || !window.WebSocket || !(window.crypto && crypto.subtle)) return;
     link = new NYLink(key, function (ev, d) {
       var now = performance.now();
       if (ev === "pong" && d.id === me8) {   // difference between the two clocks: the quickest round trips tell it best
-        pings.push({ rtt: now - d.a, off: (now + d.a) / 2 - d.b, pc: d.pc, at: now }); pings = pings.filter(function (x) { return x.pc === d.pc && now - x.at < 90000; });
-        var s = pings.slice().sort(function (x, y) { return x.rtt - y.rtt; }).slice(0, 3); clockOff = { pc: d.pc, off: s.reduce(function (t, x) { return t + x.off; }, 0) / s.length };
+        pings.push({ rtt: now - d.a, off: (now + d.a) / 2 - d.b, pc: d.pc, at: now }); pings = pings.filter(function (x) { return now - x.at < 90000; });
+        var s = pings.filter(function (x) { return x.pc === d.pc; }).sort(function (x, y) { return x.rtt - y.rtt; }).slice(0, 3); clocks[d.pc] = s.reduce(function (t, x) { return t + x.off; }, 0) / s.length;   // one clock per sound page: two may be open at the same time
       } else if (ev === "sp" && d.to === me8) {   // buttons of son.html: pause, play, next (one screen only does it)
         if (mix.on || ["pause", "play", "next"].indexOf(d.what) < 0) return;
         spRun++; spOrder(d.what).then(function (r) { var ok = r.ok; if (r.why === "auth") { sp.mod = false; store(SP, sp); } if (ok && d.what !== "next") { progress.ms += progress.playing ? Date.now() - progress.at : 0; progress.at = Date.now(); progress.playing = d.what === "play"; } link.send("spr", { ok: ok, why: r.why }); ping(); setTimeout(function () { pollSpotify().then(ping); }, 900); }, function () { link.send("spr", { ok: false }); });
       } else if (ev === "mix") {
-        if (!clockOff || clockOff.pc !== d.pc) ping();
-        mixMessage(d, clockOff && clockOff.pc === d.pc ? clockOff.off : null);
+        if (d.s === "play" && !(d.pc in clocks)) askClock();
+        if (d.s === "play") mix.pc = d.pc; else if (d.s === "stop" && d.pc && mix.pc && d.pc !== mix.pc) return;   // another sound page was closed: the mix goes on
+        mixMessage(d, d.pc in clocks ? clocks[d.pc] : null);
       } else if (ev === "beat") {
-        if (!clockOff || clockOff.pc !== d.pc) { ping(); return; }
-        show.ear.remote(d, clockOff.off + (d.late || 0), now);
+        if (!(d.pc in clocks)) { askClock(); return; }
+        show.ear.remote(d, clocks[d.pc] + (d.late || 0), now);
       }
     }, function (up) { if (up) for (var i = 0; i < 6; i++) setTimeout(ping, i * 300); });
     setInterval(ping, 5000);
   }
+  function askClock() { if (performance.now() - askedAt > 300) { askedAt = performance.now(); ping(); } }
   function ping() { if (link) link.send("ping", { id: me8, a: performance.now(), mix: 1, sp: { c: !!sp, mod: !!(sp && sp.mod), on: progress.playing, name: track ? track.name : "" } }); }
   function newScene(id) {
     var h = NYShow.hash(String(id || Math.random())), b = document.body.dataset; show.song(id || "none"); if (link) link.send("song", {});
