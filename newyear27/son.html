@@ -141,7 +141,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
     $("mbig").textContent = on ? (p.real ? "" : "Répétition : ") + mmss(ctx.currentTime - p.t0 + p.from) : over || wait < -M.over ? "Mix terminé" : wait > 86400 ? "Départ dans " + Math.floor(wait / 86400) + " j " + Math.floor(wait % 86400 / 3600) + " h" : "Départ dans " + mmss(wait);
     st("s3", asleep ? false : clock.ok ? true : null, asleep ? "Clique sur « Activer le mix » pour qu'il puisse partir tout seul." : clock.ok ? "Prêt, à l'heure exacte. Laisse cette page ouverte." : "Je vérifie l'heure exacte…");
     if (performance.now() - oldTv < 12000) st("s4", false, "L'écran du bar est une ancienne version : recharge sa page (touche F5).");
-    else if (on) st("s4", spot ? spot.ok : null, !spot ? "Mets Spotify en pause s'il joue encore." : spot.ok ? "Spotify est en pause." : "Mets Spotify en pause à la main" + (spot.mod || spot.none ? "." : " (sur l'écran du bar, reconnecte Spotify pour que ça se fasse tout seul)."));
+    else if (on) st("s4", spot ? spot.ok : null, !spot ? "Je demande à Spotify de se mettre en pause…" : spot.ok ? "Spotify est en pause, il reprendra après le mix." : "Mets Spotify en pause à la main. " + spWhy(spot.why));
     else st("s4", tv ? true : null, tv ? "L'écran du bar est relié." : "J'attends l'écran du bar (ouvre tv.html là-bas).");
   }
   // Spotify buttons: the screen holds the connection, this page (even on a phone) only asks
@@ -149,7 +149,10 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
   function spShow() {
     var tv = performance.now() - seenTv < 12000 && tvSp, ok = tv && tvSp.c && tvSp.mod, busy = performance.now() - spWait < 6000 && spWait;
     $("spb").hidden = !ok || !!playing; $("spp").disabled = $("spn").disabled = !!busy; if (tvSp) $("spp").textContent = tvSp.on ? "Pause" : "Lecture";
-    $("spt").textContent = !tv ? "J'attends l'écran du bar…" : playing ? "En pause pendant le mix, il reprend tout seul après." : !ok ? "Sur l'écran du bar, recharge la page (F5) et accepte la connexion à Spotify." : spBad ? "Spotify n'a pas répondu. Lance une chanson dans l'appli Spotify, puis réessaie." : (tvSp.on ? "En lecture : " : "En pause : ") + (tvSp.name || "rien");
+    $("spt").textContent = !tv ? "J'attends l'écran du bar…" : playing ? (spot && !spot.ok ? "Il n'est pas encore en pause. " + spWhy(spot.why) : "En pause pendant le mix, il reprend tout seul après.") : !ok ? "Sur l'écran du bar, recharge la page (F5) et accepte la connexion à Spotify." : spBad ? "Spotify n'a pas obéi. " + (spWhy(spBad) || "Lance une chanson dans l'appli Spotify, puis réessaie.") : (tvSp.on ? "En lecture : " : "En pause : ") + (tvSp.name || "rien");
+  }
+  function spWhy(w) {
+    return w === "none" ? "L'écran n'est pas connecté à Spotify : recharge sa page (F5)." : w === "auth" ? "Il manque l'autorisation : sur l'écran, recharge la page (F5) et accepte la demande de Spotify." : w === "premium" ? "Spotify répond qu'il faut un compte Premium." : w === "device" ? "Spotify ne trouve pas l'appareil qui joue : lance une chanson dans l'appli." : w === "slow" ? "Spotify demande de ralentir, je réessaie." : w === "net" ? "L'écran n'arrive pas à joindre Spotify, je réessaie." : w === "still" ? "Spotify joue encore, je réessaie." : typeof w === "string" && w ? "Réponse de Spotify : " + w : "";
   }
   function spAsk(what) { spBad = false; spWait = performance.now(); link.send("sp", { to: tvId, what: what }); spShow(); }
   $("spp").onclick = function () { spAsk(tvSp && tvSp.on ? "pause" : "play"); };
@@ -174,7 +177,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
         if (ev === "ping") { seenTv = performance.now(); if (d.sp) { tvId = d.id; tvSp = d.sp; spShow(); } if (!d.mix) oldTv = seenTv;   // a screen opened before the mix existed
            if (running || buf) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
         else if (ev === "song") ear.newSong();
-        else if (ev === "spr") { spWait = 0; spBad = !d.ok; spShow(); }
+        else if (ev === "spr") { spWait = 0; spBad = d.ok ? false : d.why || true; spShow(); }
         else if (ev === "spot") { spot = d; mixStatus(); }
       });
       setInterval(status, 500);

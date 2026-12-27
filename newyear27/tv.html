@@ -406,12 +406,52 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
   function cover(t, big) { var im = t.album && t.album.images || []; return (big ? im[0] : im[im.length - 1] || im[0] || {}).url || ""; }
   function artists(t) { return (t.artists || []).map(function (a) { return a.name; }).join(", "); }
   var lastQueueAt = 0, queueHtml = "", spStatus = "", diagAt = 0, me = null, busy = false, whoText = "", rawMs = -1, pauseUntil = 0, lastOk = Date.now(), lastErr = "";
-  // pause or restart Spotify around the mix of midnight. true = done
-  async function spOrder(what) {
-    if (!sp) return false;
-    if (Date.now() > sp.until) try { await spToken({ grant_type: "refresh_token", refresh_token: sp.refresh, client_id: load(CID) }); } catch (e) {}
-    var r = await fetchT("https://api.spotify.com/v1/me/player/" + what, { method: what === "next" ? "POST" : "PUT", headers: { Authorization: "Bearer " + sp.access } }); return r.ok;
+  // ── Orders to Spotify (pause, play, next). Answer: { ok, why } where why = none, auth, premium, device, slow, net or Spotify's own words
+  async function spCall(method, path) {
+    for (var k = 0; ; k++) {
+      if (k || Date.now() > sp.until) {
+        try { await spToken({ grant_type: "refresh_token", refresh_token: sp.refresh, client_id: load(CID) }); }
+        catch (e) { var other = load(SP, true); if (other && other.until > Date.now() && other.access !== sp.access) sp = other; else if (k) throw e; }   // the other TV window may have refreshed it
+      }
+      var r = await fetchT("https://api.spotify.com/v1/me/player" + path, { method: method, headers: { Authorization: "Bearer " + sp.access } });
+      if (r.status !== 401 || k) return r;
+    }
   }
+  async function spOrder(what, dev) {
+    if (!sp) return { ok: false, why: "none" };
+    try {
+      var r = await spCall(what === "next" ? "POST" : "PUT", "/" + what + (dev ? "?device_id=" + encodeURIComponent(dev) : ""));
+      if (r.ok) return { ok: true };
+      var e = {}; try { e = (await r.json()).error || {}; } catch (x) {}
+      var say = String(e.message || ""), why = r.status === 401 || /scope|permission/i.test(say) ? "auth" : e.reason === "PREMIUM_REQUIRED" || /premium/i.test(say) ? "premium" : r.status === 404 ? "device" : r.status === 429 ? "slow" : "erreur " + r.status + (say ? " : " + say : "");
+      console.warn("Spotify", what, r.status, say, e.reason || "");
+      return { ok: false, why: why, wait: r.status === 429 ? Number(r.headers.get("Retry-After")) || 5 : 0 };
+    } catch (x) { return { ok: false, why: "net" }; }
+  }
+  // what Spotify is really doing: { on, dev }, or null when it does not say
+  async function spState() {
+    try { var r = await spCall("GET", "?_=" + Date.now()); if (r.status === 204) return { on: false, dev: "" }; if (!r.ok) return null; var j = await r.json(); return { on: !!(j && j.is_playing), dev: j && j.device && j.device.id || "" }; } catch (e) { return null; }
+  }
+  // Around the mix: ask, look if Spotify obeyed, and ask again until it did. A newer order cancels the older one.
+  var spRun = 0;
+  function pauseMs(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function spForce(what) {
+    var run = ++spRun, want = what === "play", r, st, end = Date.now() + (want ? 60000 : 560000);
+    for (var n = 0; run === spRun && Date.now() < end; n++) {
+      r = await spOrder(what, want || n % 2 ? mix.dev : ""); if (run !== spRun) return;
+      if (r.ok) await pauseMs(700);
+      st = r.why === "none" ? null : await spState(); if (run !== spRun) return;
+      if (st && st.dev) mix.dev = st.dev;
+      if (!want && st && st.on) mix.back = true;   // it was playing after all
+      var done = st ? st.on === want : r.ok;
+      if (!want) { if (done) mix.paused = true; keepBack(); if (link) link.send("spot", { ok: done, why: done ? "" : r.why || "still", none: r.why === "none", mod: !!(sp && sp.mod) }); }
+      if (done || r.why === "none") return;
+      if (r.why === "auth" && sp) { sp.mod = false; store(SP, sp); }   // the next F5 asks for the permission again
+      await pauseMs(r.wait ? r.wait * 1000 : n < 4 ? 800 : 4000);
+    }
+  }
+  // a screen reloaded during the mix still knows that it has to restart Spotify
+  function keepBack() { store("ny_mix_back", mix.back ? { at: Date.now(), dev: mix.dev } : null); }
   async function pollSpotify() {
     if (mix.on) return;   // the mix of midnight has its own songs
     // one request at a time, and a pause when Spotify asks to slow down
@@ -594,14 +634,14 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
     }
   }
   // ══ The mix of midnight (mix.js): son.html plays the file, the screen follows its position to the hundredth ══
-  var clock = new NYMix.Clock(), mix = { on: false, at: 0, part: 0, plan: null, words: {}, key: "", last: 0, s: null, spec: null, paused: false };
+  var clock = new NYMix.Clock(), mix = { on: false, at: 0, part: 0, plan: null, words: {}, key: "", last: 0, s: null, spec: null, paused: false, back: false, dev: "" };
   function now() { return clock.now(); }
   function mixPos() { return (performance.now() - mix.at) / 1000; }
   function mixStart(at, real) {
     if (!mix.on) {
       mix.on = true; document.body.classList.add("mixing"); mix.key = ""; mix.s = null; mix.last = (performance.now() - at) / 1000; resetClock(); mix.back = progress.playing;
-      if (sp) spOrder("pause").then(function (ok) { mix.paused = ok; link && link.send("spot", { ok: ok || !mix.back, mod: !!sp.mod }); }, function () { link && link.send("spot", { ok: false, mod: !!sp.mod }); });
-      else if (link) link.send("spot", { ok: false, none: true });
+      var kept = load("ny_mix_back", true); if (kept && Date.now() - kept.at < 900000) { mix.back = true; mix.dev = kept.dev || ""; }
+      spForce("pause");
       show.ear.follow(function (t) { var p = (t - mix.at) / 1000, q = NYMix.beatAt(p); q.level = NYMix.levelAt(p); q.calm = NYMix.calmAt(p); q.spec = mix.spec && performance.now() - mix.specAt < 1200 ? mix.spec : null; return q; });
     }
     mix.real = real; mix.at = at;
@@ -610,7 +650,8 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
     if (!mix.on) return;
     mix.on = false; document.body.classList.remove("mixing"); mix.spec = null; show.ear.follow(null); track = null; lines = []; lyricsFor = null; queueHtml = ""; lastQueueAt = 0; progress.playing = false; spStatus = ""; renderMusic(); renderLyrics(-2);
     if (!mix.real) resetClock();   // rehearsal: back to the real countdown
-    if (mix.paused && mix.back) spOrder("play").catch(function () {});
+    if (mix.back && sp) spForce("play"); else spRun++;
+    mix.back = false; keepBack();
     mix.paused = false; tick(); setTimeout(pollSpotify, 1500);
   }
   function resetClock() { var f = $("final"); f.className = "final"; f.innerHTML = ""; document.body.classList.remove("show10"); f.dataset.s = ""; $("alert").dataset.m = ""; finalShownUntil = fwShowUntil = fwTailUntil = 0; }
@@ -697,7 +738,7 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
         var s = pings.slice().sort(function (x, y) { return x.rtt - y.rtt; }).slice(0, 3); clockOff = { pc: d.pc, off: s.reduce(function (t, x) { return t + x.off; }, 0) / s.length };
       } else if (ev === "sp" && d.to === me8) {   // buttons of son.html: pause, play, next (one screen only does it)
         if (mix.on || ["pause", "play", "next"].indexOf(d.what) < 0) return;
-        spOrder(d.what).then(function (ok) { if (ok && d.what !== "next") { progress.ms += progress.playing ? Date.now() - progress.at : 0; progress.at = Date.now(); progress.playing = d.what === "play"; } link.send("spr", { ok: ok }); ping(); setTimeout(function () { pollSpotify().then(ping); }, 900); }, function () { link.send("spr", { ok: false }); });
+        spRun++; spOrder(d.what).then(function (r) { var ok = r.ok; if (r.why === "auth") { sp.mod = false; store(SP, sp); } if (ok && d.what !== "next") { progress.ms += progress.playing ? Date.now() - progress.at : 0; progress.at = Date.now(); progress.playing = d.what === "play"; } link.send("spr", { ok: ok, why: r.why }); ping(); setTimeout(function () { pollSpotify().then(ping); }, 900); }, function () { link.send("spr", { ok: false }); });
       } else if (ev === "mix") {
         if (!clockOff || clockOff.pc !== d.pc) ping();
         mixMessage(d, clockOff && clockOff.pc === d.pc ? clockOff.off : null);
@@ -930,7 +971,7 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
     store(KEY, k);
     if (cid && cid !== load(CID)) { store(CID, cid); store(SP, null); sp = null; }
     // a connection made before the mix existed cannot pause Spotify: ask once more
-    if (load(CID) && (!sp || (!sp.mod && !sessionStorage.getItem("ny_asked")))) { try { sessionStorage.setItem("ny_asked", "1"); } catch (e) {} return spLogin(load(CID)); }
+    if (load(CID) && (!sp || (!sp.mod && Date.now() - Number(sessionStorage.getItem("ny_asked") || 0) > 60000))) { try { sessionStorage.setItem("ny_asked", String(Date.now())); } catch (e) {} return spLogin(load(CID)); }
     run();
   }
   (async function () {
