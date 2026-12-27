@@ -178,7 +178,7 @@ ol{margin:18px 0;padding-left:22px;font-size:17px;line-height:1.5}li{margin:8px 
            if (running || buf) link.send("pong", { id: d.id, a: d.a, b: performance.now(), pc: pc }); }
         else if (ev === "song") ear.newSong();
         else if (ev === "spr") { spWait = 0; spBad = d.ok ? false : d.why || true; spShow(); }
-        else if (ev === "spot") { spot = d; mixStatus(); }
+        else if (ev === "spot") { if (d.ok || !spot || !spot.ok) spot = d; mixStatus(); }   // several screens may be open: one that paused Spotify is enough
       });
       setInterval(status, 500);
     }).catch(function (e) { $("m").textContent = e.message; });
