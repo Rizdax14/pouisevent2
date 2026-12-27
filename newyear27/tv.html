@@ -491,7 +491,8 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
   }
 
   // ══ Karaoke: synced lyrics from LRCLIB, aligned on Spotify's position ══
-  var lines = [], lyricsFor = null, cache = {}, offset = Number(load(OFFSET) || 0);
+  var lines = [], lyricsFor = null, cache = {}, offset = Number(load(OFFSET) || 0), mixOffset = Number(load(OFFSET + "_mix") || 0);
+  var LEAD = 1000;   // Spotify songs: the next line comes 1 s early, time to read it before singing (the mix has its own exact times)
   function parseLrc(text) {
     var out = [];
     (text || "").split("\n").forEach(function (l) {
@@ -544,8 +545,8 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
     box.innerHTML = '<span class="label">Karaoké</span><p class="prev">' + (i > 0 ? L(i - 1) : "&nbsp;") + '</p><p class="cur' + (i >= 0 && lines[i].s.length > 70 ? " xlong" : i >= 0 && lines[i].s.length > 42 ? " long" : "") + '">' + (i >= 0 ? (lines[i].s ? L(i) : "♪") : "♪") + '</p><p class="nxt">' + L(i + 1) + '</p><p class="nxt2">' + L(i + 2) + "</p>";
   }
   function frame() {
-    var pos = progress.ms + (progress.playing ? Date.now() - progress.at : 0) + offset;
-    if (mix.on) pos = mixFrame();
+    var pos = progress.ms + (progress.playing ? Date.now() - progress.at : 0) + offset + LEAD;
+    if (mix.on) pos = mixFrame() + mixOffset;
     var pb = $("pbar"); if (pb) pb.style.width = (mix.on ? mix.part : Math.min(100, (pos / progress.dur) * 100)) + "%";
     if (track && lines.length) {
       var i = -1; while (i + 1 < lines.length && lines[i + 1].t <= pos) i++;
@@ -556,7 +557,10 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
   }
   // fine-tune the karaoke timing with the keyboard: + or - (a quarter of a second)
   document.addEventListener("keydown", function (e) {
-    if (e.key === "+" || e.key === "-") { offset += e.key === "+" ? 250 : -250; store(OFFSET, String(offset)); toast("Paroles : " + (offset > 0 ? "+" : "") + offset / 1000 + " s"); }
+    if (e.key === "+" || e.key === "-") {
+      var step = e.key === "+" ? 250 : -250, v; if (mix.on) { v = mixOffset += step; store(OFFSET + "_mix", String(v)); } else { v = offset += step; store(OFFSET, String(v)); }   // the mix and Spotify are set apart
+      toast("Paroles" + (mix.on ? " du mix" : "") + " : " + (v ? Math.abs(v) / 1000 + " s plus " + (v > 0 ? "tôt" : "tard") : "réglage normal"));
+    }
   });
 
   // ══ Countdown: rolling digits, announcements, the last minute full screen, fireworks at midnight ══
