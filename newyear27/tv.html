@@ -184,6 +184,20 @@ body.show10 .wall .cell{opacity:0}
 /* very slow computer: fewer blurs */
 body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .beams{display:none}
 .slot,.lyr-view,.logo{will-change:transform}
+/* I Will Survive: the lyrics take the whole screen, the countdown goes in the corner */
+body.sing .wall .cell{opacity:0}
+body.sing .wall .lyrics{opacity:1;position:fixed;inset:1.4vh;z-index:3;background:rgba(13,13,9,.34)}
+body.sing .wall .tv-count{opacity:1;position:fixed;right:4vh;top:4vh;z-index:4;width:44vh;height:19vh;padding:1vh 0;border:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+body.sing .tv-count::after,body.sing .tv-count .logo,body.sing .tv-count .eq{display:none}
+body.sing .clock{margin:0}body.sing .clock small{font-size:2.4vh}body.sing .clock strong{font-size:9vh}body.sing .clock img{max-width:40vh;margin:auto}
+body.sing .lyr-view{inset:9vh 4vw 5vh}
+body.sing .lyr-track p,body.sing[data-type=caps] .lyr-track p{padding:.8vh 0;font-size:16vh;line-height:1.06;text-wrap:balance}
+body.sing .lyr-track p.long,body.sing[data-type=caps] .lyr-track p.long{font-size:13vh}
+body.sing .lyr-track p.xlong,body.sing[data-type=caps] .lyr-track p.xlong{font-size:10vh}
+body.sing .lyr-track p{transform:scale(.5)}body.sing .lyr-track p.near{transform:scale(.52)}body.sing .lyr-track p.on{transform:scale(1)}
+body.sing .final.m60{inset:3vh 4vh auto auto;width:28vh;height:28vh;background:none}
+body.sing .final.m60 .ring{width:28vh;height:28vh}body.sing .final.m60 .lm small{display:none}body.sing .final.m60 .lm span{font-size:13vh}
+body.sing:has(.final.m60.on) .wall .tv-count{opacity:0}
 </style>
 </head>
 <body class="setup">
@@ -213,7 +227,7 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
 <button class="hear" id="hear" type="button" hidden></button>
 <script src="/newyear27/qrcode.js"></script>
 <script src="/newyear27/show.js?v=8"></script>
-<script src="/newyear27/mix.js?v=2"></script>
+<script src="/newyear27/mix.js?v=3"></script>
 <script src="/newyear27/link.js?v=1"></script>
 <script>
 (function () {
@@ -640,7 +654,7 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
   function mixStart(at, real) {
     if (!mix.on) {
       mix.on = true; document.body.classList.add("mixing"); mix.key = ""; mix.s = null; mix.last = (performance.now() - at) / 1000; resetClock(); mix.back = progress.playing;
-      var kept = load("ny_mix_back", true); if (kept && Date.now() - kept.at < 900000) { mix.back = true; mix.dev = kept.dev || ""; }
+      var kept = load("ny_mix_back", true); if (kept && Date.now() - kept.at < 1200000) { mix.back = true; mix.dev = kept.dev || ""; }
       spForce("pause");
       show.ear.follow(function (t) { var p = (t - mix.at) / 1000, q = NYMix.beatAt(p); q.level = NYMix.levelAt(p); q.calm = NYMix.calmAt(p); q.spec = mix.spec && performance.now() - mix.specAt < 1200 ? mix.spec : null; return q; });
     }
@@ -648,7 +662,7 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
   }
   function mixStop() {
     if (!mix.on) return;
-    mix.on = false; document.body.classList.remove("mixing"); mix.spec = null; show.ear.follow(null); track = null; lines = []; lyricsFor = null; queueHtml = ""; lastQueueAt = 0; progress.playing = false; spStatus = ""; renderMusic(); renderLyrics(-2);
+    mix.on = false; document.body.classList.remove("mixing", "sing"); curIdx = -3; mix.spec = null; show.ear.follow(null); track = null; lines = []; lyricsFor = null; queueHtml = ""; lastQueueAt = 0; progress.playing = false; spStatus = ""; renderMusic(); renderLyrics(-2);
     if (!mix.real) resetClock();   // rehearsal: back to the real countdown
     if (mix.back && sp) spForce("play"); else spRun++;
     mix.back = false; keepBack();
@@ -666,6 +680,7 @@ body.lite2 .cell{-webkit-backdrop-filter:none;backdrop-filter:none}body.lite2 .b
   function mixFrame() {
     var p = mixPos(), M = NYMix.MIX; if (p >= M.over) { mixStop(); return 0; }
     var id = NYMix.segAt(p).s; if (id !== mix.key) mixSong(id);
+    var big = NYMix.bigAt(p); if (big !== document.body.classList.contains("sing")) { document.body.classList.toggle("sing", big); curIdx = -3; }
     mix.part = Math.max(0, Math.min(100, (p - mix.from) / (mix.to - mix.from) * 100)); progress = { ms: p * 1000, at: Date.now(), playing: true, dur: M.len * 1000 };
     if (p > mix.last && p - mix.last < 1.5) M.drops.forEach(function (d) {
       if (d <= mix.last || d > p) return; boost = 1;
