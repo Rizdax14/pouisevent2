@@ -9,7 +9,7 @@
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .ph{position:relative;background:#2e2f23;border-radius:10px;overflow:hidden}.ph img{width:100%;aspect-ratio:1;object-fit:cover}
 .ph.off img{opacity:.25}.ph p{padding:6px 8px;font-size:13px}.ph button{width:100%;min-height:42px;border:0;background:var(--pink);color:var(--night);font:700 14px "Libre Bodoni",serif;cursor:pointer}
-.ph.off button{background:var(--lagoon)}</style>
+.ph.off button{background:var(--lagoon)}.ph .del,.ph.off .del{background:none;color:var(--cream)}</style>
 </head>
 <body>
 <main>
@@ -35,7 +35,9 @@
       t.textContent = (p.name ? p.name + " · " : "Photo de ") + new Date(p.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
       b.textContent = p.hidden ? "Remettre à l'écran" : "Retirer de l'écran";
       b.onclick = function () { b.disabled = true; api("photo-hide", { id: p.id, hidden: !p.hidden }).then(load).catch(function (e) { alert(e.message); b.disabled = false; }); };
-      d.append(img, t, b); return d;
+      var x = document.createElement("button"); x.className = "del"; x.textContent = "Supprimer pour de bon";
+      x.onclick = function () { if (!confirm("Effacer cette photo pour toujours ? On ne pourra pas la récupérer.")) return; x.disabled = true; api("photo-delete", { id: p.id }).then(load).catch(function (e) { alert(e.message); x.disabled = false; }); };
+      d.append(img, t, b, x); return d;
     }));
   }
   function load() { return api("photos?all=1").then(function (j) { photos = j.photos; render(); }); }

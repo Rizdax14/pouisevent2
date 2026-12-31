@@ -13,7 +13,7 @@ html{background:var(--night)}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
 /* the polaroid: a square window, a wide strip under it */
-.polaroid{position:relative;width:min(90vw,calc((100vh - 210px) / 1.2));width:min(90vw,calc((100dvh - 210px) / 1.2));padding:4.5% 4.5% 0;background:var(--cream);border-radius:3px;box-shadow:0 18px 40px rgba(0,0,0,.6);transform:rotate(-1deg)}
+.polaroid{position:relative;width:min(90vw,calc((100vh - 270px) / 1.2));width:min(90vw,calc((100dvh - 270px) / 1.2));padding:4.5% 4.5% 0;background:var(--cream);border-radius:3px;box-shadow:0 18px 40px rgba(0,0,0,.6);transform:rotate(-1deg)}
 body.preview .polaroid{width:min(90vw,calc((100vh - 330px) / 1.2));width:min(90vw,calc((100dvh - 330px) / 1.2))}
 .win{position:relative;aspect-ratio:4/5;overflow:hidden;background:#111;touch-action:none}
 .win video,.win img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center}
@@ -45,6 +45,32 @@ body.preview .polaroid{width:min(90vw,calc((100vh - 330px) / 1.2));width:min(90v
 .msg b{display:block;color:var(--sun);font-size:26px}
 .pickbtn{position:relative;overflow:hidden}
 .pickbtn input{position:absolute;inset:0;opacity:0;cursor:pointer;height:auto}
+/* album */
+.albs{display:flex;gap:10px;justify-content:center}
+.albs button{min-height:42px;padding:0 20px;border:1px solid var(--line);border-radius:30px;background:none;color:var(--cream);font:700 16px/1 "Libre Bodoni",serif;cursor:pointer}
+.alb{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;background:var(--night);padding-top:env(safe-area-inset-top)}
+.alb-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}
+.alb-tabs{display:flex;padding:3px;border:1px solid var(--line);border-radius:30px}
+.alb-tabs button,.alb-hours button{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:30px;background:none;color:var(--cream);font:700 16px/1 "Libre Bodoni",serif;white-space:nowrap;cursor:pointer}
+.alb-tabs button[aria-pressed=true]{background:var(--sun);color:var(--night)}
+.alb-x{flex:none;width:46px;height:46px;border:1px solid var(--line);border-radius:50%;background:rgba(35,36,26,.7);color:var(--cream);font:400 28px/1 "Libre Bodoni",serif;cursor:pointer}
+.alb-x:disabled{opacity:.25}
+.alb-hours{flex:none;display:flex;gap:6px;overflow-x:auto;padding:2px 14px 10px;touch-action:pan-x;scrollbar-width:none}
+.alb-hours button{border:1px solid var(--line);font-size:15px}
+.alb-hours button[aria-pressed=true]{background:var(--lagoon);border-color:var(--lagoon);color:var(--night)}
+.alb-hours .alb-order{border-color:transparent;padding:0 8px 0 0;color:var(--sun)}
+.alb-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:0 14px max(20px,env(safe-area-inset-bottom))}
+.alb-body h2{margin:10px 0 8px;color:var(--pink);font-size:24px;line-height:1.1}
+.alb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.alb-grid button{padding:0;border:0;aspect-ratio:4/5;background:#2e2f23;border-radius:3px;overflow:hidden;cursor:pointer}
+.alb-grid img{width:100%;height:100%;object-fit:cover}
+.alb-empty{margin-top:22vh;text-align:center;font-size:20px;text-wrap:balance}
+.alb-view{position:fixed;inset:0;z-index:11;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#15160f;touch-action:none;padding:max(66px,env(safe-area-inset-top)) 14px max(18px,env(safe-area-inset-bottom))}
+.alb-view>img{flex:0 1 auto;min-height:0;max-width:100%;object-fit:contain;border:8px solid var(--cream);border-radius:3px;background:#111}
+.alb-view p{font-style:italic;font-size:20px}
+.alb-close{position:absolute;right:14px;top:max(12px,env(safe-area-inset-top))}
+.alb-foot{flex:none;display:flex;align-items:center;gap:12px;width:min(100%,420px)}
+.alb-foot .btn{margin:0;min-height:52px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -73,7 +99,7 @@ body.preview .polaroid{width:min(90vw,calc((100vh - 330px) / 1.2));width:min(90v
   <p id="error" class="error" role="alert" hidden></p>
   <button class="btn" id="send" type="button">Envoyer sur l'écran</button>
   <button class="btn ghost" id="retake" type="button">Reprendre</button>
-  <p class="small">N'envoie que des photos où les gens sont d'accord pour être à l'écran. Les organisateurs peuvent retirer une photo. Toutes les photos sont effacées le 31 janvier 2027.</p>
+  <p class="small">N'envoie que des photos où les gens sont d'accord pour être à l'écran et dans l'album de la soirée. Les organisateurs peuvent retirer une photo. Toutes les photos sont effacées le 31 janvier 2027.</p>
 </div>
 
 <!-- no camera access: fall back to the phone's own camera app -->
@@ -83,13 +109,24 @@ body.preview .polaroid{width:min(90vw,calc((100vh - 330px) / 1.2));width:min(90v
 </div>
 
 <div class="msg" id="done" hidden><b>C'est envoyé !</b>Elle passe à l'écran dans quelques secondes.<button class="btn" id="again" type="button">Prendre une autre photo</button></div>
+<div class="albs" id="albs" hidden><button type="button" data-alb="all">Album</button><button type="button" data-alb="mine">Mes photos</button></div>
 <div class="flashfx" id="fx"></div>
-
+<script src="/newyear27/album.js?v=1"></script>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
   var code = new URLSearchParams(location.search).get("c");
   if (!code) { $("nocode").hidden = false; return; }
+  // "Mes photos": a random number kept by this phone and sent with its photos. It says nothing about the person.
+  var device = null;
+  try {
+    device = localStorage.getItem("ny_device");
+    if (!device) { device = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, function (c) { return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16); }); localStorage.setItem("ny_device", device); }
+  } catch (e) {}
+  NYAlbum.setup(code, device);
+  NYAlbum.onclose = function () { if (!$("bar").hidden) startCamera(true); };
+  document.querySelectorAll("[data-alb]").forEach(function (b) { b.onclick = function () { $("v").pause(); NYAlbum.open(b.dataset.alb); }; });
+
   // the strip of the polaroid shows the time, like on the bar's screen
   function stamp() { $("strip").textContent = "New Year 27' | " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }); }
   stamp(); setInterval(function () { if (!$("bar").hidden) stamp(); }, 5000);
@@ -113,7 +150,7 @@ body.preview .polaroid{width:min(90vw,calc((100vh - 330px) / 1.2));width:min(90v
   ["gesturestart", "gesturechange", "gestureend"].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }); });
   document.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   var lastTap = 0;
-  document.addEventListener("touchend", function (e) { var n = Date.now(); if (n - lastTap < 300 && e.target.tagName !== "INPUT") e.preventDefault(); lastTap = n; }, { passive: false });
+  document.addEventListener("touchend", function (e) { var n = Date.now(); if (n - lastTap < 300 && e.target.tagName !== "INPUT" && !e.target.closest("button")) e.preventDefault(); lastTap = n; }, { passive: false });
   document.addEventListener("dblclick", function (e) { e.preventDefault(); });
 
   function show(state) {   // camera | preview | nocam | done
@@ -124,6 +161,7 @@ body.preview .polaroid{width:min(90vw,calc((100vh - 330px) / 1.2));width:min(90v
     $("nocam").hidden = state !== "nocam";
     $("done").hidden = state !== "done";
     $("v").hidden = state !== "camera";
+    $("albs").hidden = state === "preview";
     $("zooms").hidden = state !== "camera";
     $("shot").hidden = state !== "preview";
   }
@@ -263,6 +301,11 @@ body.preview .polaroid{width:min(90vw,calc((100vh - 330px) / 1.2));width:min(90v
   function fail(t) { $("error").textContent = t; $("error").hidden = !t; }
   // sending, with a bar that fills as the photo goes up (the last bit is the server saving it)
   function setBar(p) { $("send").style.setProperty("--p", p + "%"); }
+  // a small version (about 25 KB) for the grid of the album
+  function small() {
+    try { var i = $("shot"), c = document.createElement("canvas"); c.width = 360; c.height = 450; c.getContext("2d").drawImage(i, 0, 0, 360, 450); return c.toDataURL("image/jpeg", 0.72); }
+    catch (e) { return ""; }
+  }
   $("send").onclick = function () {
     if (!data) return;
     var b = $("send"); b.disabled = true; b.classList.add("sending"); b.textContent = "Envoi…"; setBar(2); fail("");
@@ -282,7 +325,7 @@ body.preview .polaroid{width:min(90vw,calc((100vh - 330px) / 1.2));width:min(90v
       else done(j.error || "L'envoi n'a pas marché. Réessaie.");
     };
     x.onerror = x.ontimeout = function () { done("Pas de connexion. Réessaie dans un instant."); };
-    x.send(JSON.stringify({ code: code, name: "", image: data }));
+    x.send(JSON.stringify({ code: code, name: "", image: data, thumb: small(), device: device }));
   };
   $("again").onclick = function () { if (stream) startCamera(true); else { $("file").value = ""; show("nocam"); } };
 

@@ -142,6 +142,42 @@ test("photo list and hide: admin key only", async () => {
   assert.match(res.body.photos[0].url, /\/object\/public\/newyear-photos\//);
 });
 
+test("photo album: code of the bar, never the other phones' numbers", async () => {
+  process.env.NEWYEAR_PHOTO_CODE = "code-du-bar-123";
+  const me = "11111111-1111-4111-8111-111111111111", other = "22222222-2222-4222-8222-222222222222";
+  let asked = "";
+  global.fetch = async (u) => { asked = String(u); return reply(200, [{ id: ID, path: ID + ".jpg", thumb: true, device: me }, { id: other, path: other + ".jpg", thumb: false, device: other }, { id: me, path: me + ".jpg", thumb: false, device: null }]); };
+  assert.strictEqual((await run(photos.album, { method: "POST", body: { code: "nope", device: me } })).code, 403);
+  const res = await run(photos.album, { method: "POST", body: { code: "code-du-bar-123", device: me } });
+  assert.match(asked, /hidden=is\.false/);
+  assert.deepStrictEqual(res.body.photos.map((p) => p.mine), [true, false, false]);
+  assert.match(res.body.photos[0].thumb, /-s\.jpg$/);
+  assert.ok(res.body.photos.every((p) => !("device" in p)));
+  const anon = await run(photos.album, { method: "POST", body: { code: "code-du-bar-123" } });
+  assert.ok(anon.body.photos.every((p) => !p.mine));
+});
+
+test("photo upload: keeps the phone's number and the small version; a bad small version is not blocking", async () => {
+  process.env.NEWYEAR_PHOTO_CODE = "code-du-bar-123";
+  const dev = "11111111-1111-4111-8111-111111111111"; let row, files;
+  const go = async (body, bad) => { files = []; global.fetch = async (u, o = {}) => { u = String(u); if (u.includes("/storage/")) { files.push(u); return bad && u.endsWith("-s.jpg") ? reply(500, {}) : reply(200, {}); } row = JSON.parse(o.body); return reply(201, [{}]); }; return run(photos.upload, { method: "POST", body: { code: "code-du-bar-123", image: JPEG, ...body } }); };
+  assert.strictEqual((await go({ thumb: JPEG, device: dev })).code, 201);
+  assert.strictEqual(files.length, 2); assert.strictEqual(row.device, dev); assert.strictEqual(row.thumb, true);
+  assert.strictEqual((await go({ thumb: JPEG, device: "x" }, true)).code, 201);
+  assert.strictEqual(row.device, null); assert.strictEqual(row.thumb, false);
+});
+
+test("photo delete: admin key only, files then row", async () => {
+  const seen = [];
+  global.fetch = async (u, o = {}) => { seen.push([o.method || "GET", o.body]); return reply(200, [{ id: ID, path: ID + ".jpg" }]); };
+  assert.strictEqual((await run(photos.remove, { method: "POST", body: { id: ID } })).code, 401);
+  assert.strictEqual((await run(photos.remove, { method: "POST", headers: KEY, body: { id: "x" } })).code, 400);
+  assert.strictEqual(seen.length, 0);
+  assert.strictEqual((await run(photos.remove, { method: "POST", headers: KEY, body: { id: ID } })).body.erased, 1);
+  assert.deepStrictEqual(seen.map((s) => s[0]), ["GET", "DELETE", "DELETE"]);
+  assert.deepStrictEqual(JSON.parse(seen[1][1]).prefixes, [ID + ".jpg", ID + "-s.jpg"]);
+});
+
 test("photo purge: cron secret required, nothing erased before 31 January 2027", async () => {
   process.env.CRON_SECRET = "cron-secret-1234567890";
   let calls = 0;
