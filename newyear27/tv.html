@@ -69,7 +69,7 @@ body.mixing .queue{filter:blur(1vh);opacity:.8}
 .now{display:flex;gap:1.6vh;align-items:center;margin-top:1.4vh}
 .now img{width:15vh;height:15vh;border-radius:1vh;object-fit:cover;box-shadow:0 1vh 3vh rgba(0,0,0,.5),0 0 4vh color-mix(in srgb,var(--c1) 60%,transparent);animation:spinIn .8s cubic-bezier(.2,.9,.3,1.3)}
 @keyframes spinIn{from{transform:scale(.6) rotate(-12deg);opacity:0}}
-.now b{display:block;font-size:3.4vh;line-height:1.1;color:var(--sun)}
+.now b{display:block;font-size:3.4vh;line-height:1.1;color:var(--l1)}
 .now span{display:block;margin-top:.6vh;font-size:2.4vh}
 .bar{height:.6vh;margin-top:1.6vh;border-radius:1vh;background:rgba(251,238,221,.2);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--lagoon)}
@@ -88,7 +88,7 @@ body.mixing .queue{filter:blur(1vh);opacity:.8}
 .lyrics,.music,.tv-count{text-shadow:0 .3vh 1.2vh rgba(0,0,0,.85)}
 .lyrics{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 3vw 1vh;text-align:center}
 .lyrics p{line-height:1.2}
-.lyrics .cur{margin:1.2vh 0;font-size:7.6vh;font-weight:700;color:var(--sun);text-shadow:0 0 3vh rgba(255,207,107,.4)}
+.lyrics .cur{margin:1.2vh 0;font-size:7.6vh;font-weight:700;color:var(--l1);text-shadow:0 0 3vh color-mix(in srgb,var(--c1) 40%,transparent)}
 /* the lyrics scroll like a roll: the sung line glides to the middle, in gold */
 .lyr-view{position:absolute;inset:5vh 2vw 1vh;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)}
 .lyr-track{position:absolute;left:0;right:0;top:0;transition:transform .8s cubic-bezier(.22,.9,.25,1);will-change:transform}
@@ -100,7 +100,7 @@ body.mixing .queue{filter:blur(1vh);opacity:.8}
 
 /* countdown + QR */
 .tv-count{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4vh 1.4vw 2vh;min-width:0}
-.clock{flex:1;min-width:0;text-align:center;color:var(--sun);text-shadow:0 0 3vh color-mix(in srgb,var(--c1) 55%,transparent),0 0 1.2vh rgba(255,207,107,.5);margin-bottom:6vh}
+.clock{flex:1;min-width:0;text-align:center;color:var(--l1);text-shadow:0 0 3vh color-mix(in srgb,var(--c1) 55%,transparent),0 0 1.2vh color-mix(in srgb,var(--l1) 40%,transparent);margin-bottom:6vh}
 .clock small{display:block;color:var(--cream);font-size:3vh;letter-spacing:.12em;text-transform:uppercase;text-shadow:none}
 .clock strong{display:block;font-size:11vh;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .clock img{width:100%;max-width:28vw}
@@ -108,7 +108,7 @@ body.mixing .queue{filter:blur(1vh);opacity:.8}
 .qr svg{display:block;width:16.4vh;height:16.4vh}
 .qr b{display:block;margin-top:.5vh;font-size:1.9vh}
 
-.final{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:rgba(35,36,26,.9);color:var(--sun);font:700 50vh/1 "Libre Bodoni",serif;text-shadow:0 0 8vh rgba(255,207,107,.6)}
+.final{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:rgba(35,36,26,.9);color:var(--l1);font:700 50vh/1 "Libre Bodoni",serif;text-shadow:0 0 8vh color-mix(in srgb,var(--c1) 60%,transparent)}
 .final.on{display:flex}
 .final img{width:70vw;animation:pop 1.2s cubic-bezier(.2,1.6,.4,1)}
 .final span{animation:pop .9s cubic-bezier(.2,1.6,.4,1)}
@@ -131,12 +131,11 @@ body.mixing .queue{filter:blur(1vh);opacity:.8}
 .beams i{transition:opacity 2s}
 body[data-scene=rays] .beams i{opacity:.42}
 /* colour and style of the sung line change with each song */
-:root{--ink:var(--sun);--l1:color-mix(in srgb,var(--c1) 50%,#fff);--l2:color-mix(in srgb,var(--c2) 50%,#fff);--l3:color-mix(in srgb,var(--c3) 50%,#fff)}
+:root{--k1:var(--c1);--k2:var(--l2);--k3:var(--l3);--l1:color-mix(in srgb,var(--c1) 50%,#fff);--l2:color-mix(in srgb,var(--c2) 50%,#fff);--l3:color-mix(in srgb,var(--c3) 50%,#fff)}
 /* the sung line keeps the hue of the cover but is always light, even when the cover is black or dark red */
-@supports (color:oklch(from red l c h)){:root{--l1:oklch(from var(--c1) max(l,.84) c h);--l2:oklch(from var(--c2) max(l,.84) c h);--l3:oklch(from var(--c3) max(l,.84) c h)}}
-body[data-ink=white]{--ink:#fff}
-body[data-ink=c1]{--ink:var(--l1)}
-body[data-ink=c2]{--ink:var(--l2)}
+@supports (color:oklch(from red l c h)){:root{--l1:oklch(from var(--c1) max(l,.8) c h);--l2:oklch(from var(--c2) max(l,.8) c h);--l3:oklch(from var(--c3) max(l,.8) c h);
+  --k1:oklch(from var(--c1) max(l,.62) c h);--k2:oklch(from var(--c2) max(l,.7) c h);--k3:oklch(from var(--c3) max(l,.7) c h)}}
+body{--ink:var(--l1)}
 body[data-ink=grad] .lyr-track p.on{background:linear-gradient(90deg,var(--l1),var(--l3),var(--l2));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 1.2vh color-mix(in srgb,var(--c1) 70%,transparent))}
 body[data-type=italic] .lyr-track p{font-style:italic}
 body[data-type=caps] .lyr-track p{text-transform:uppercase;letter-spacing:.03em;font-size:6vh}
@@ -148,12 +147,12 @@ body[data-type=caps] .lyr-track p.xlong{font-size:4vh}
 .clock strong .d.roll{animation:roll .5s cubic-bezier(.2,.9,.3,1.25)}
 @keyframes roll{from{transform:translateY(-.45em) scale(.85);opacity:0;filter:blur(.4vh)}}
 .clock .bar{height:.9vh;width:80%;margin:1.6vh auto 0;border-radius:1vh;background:rgba(251,238,221,.14);overflow:hidden}
-.clock .bar i{display:block;height:100%;width:var(--p,0%);border-radius:inherit;background:linear-gradient(90deg,var(--c2),var(--c1),var(--sun));box-shadow:0 0 2vh var(--c1);transition:width .4s}
+.clock .bar i{display:block;height:100%;width:var(--p,0%);border-radius:inherit;background:linear-gradient(90deg,var(--c2),var(--c1),var(--l1));box-shadow:0 0 2vh var(--c1);transition:width .4s}
 /* big announcements: 1 h, 30 min, 15, 10, 5, 2 */
 .alert{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .5s;
   background:radial-gradient(circle,color-mix(in srgb,var(--c1) 30%,rgba(13,13,9,.7)),rgba(13,13,9,.9) 72%)}
 .alert.on{opacity:1}
-.alert b{font:700 22vh/1 "Libre Bodoni",serif;color:var(--sun);text-shadow:0 0 6vh var(--c1),0 0 1.5vh #fff;animation:slam .8s cubic-bezier(.2,1.5,.4,1)}
+.alert b{font:700 22vh/1 "Libre Bodoni",serif;color:var(--l1);text-shadow:0 0 6vh var(--c1),0 0 1.5vh #fff;animation:slam .8s cubic-bezier(.2,1.5,.4,1)}
 .alert small{margin-top:3vh;color:var(--cream);font:italic 400 5.5vh/1 "Libre Bodoni",serif;letter-spacing:.05em;animation:rise .9s .35s both}
 @keyframes slam{0%{transform:scale(3);opacity:0;filter:blur(2vh)}60%{transform:scale(.95);opacity:1;filter:none}100%{transform:scale(1)}}
 @keyframes rise{from{transform:translateY(4vh);opacity:0}}
@@ -620,7 +619,7 @@ body.sing:has(.final.m60.on) .wall .tv-count{opacity:0}
   // ══ Countdown: rolling digits, announcements, the last minute full screen, fireworks at midnight ══
   var finalShownUntil = 0, lastClock = "", alertUntil = 0, fwShowUntil = 0, fwTailUntil = 0;
   var MILES = [[3600, "1 heure", "avant 2027"], [1800, "30 minutes", "avant 2027"], [900, "15 minutes", "avant 2027"], [600, "10 minutes", "avant 2027"], [300, "5 minutes", "Préparez vos verres"], [120, "2 minutes", "Tout le monde est là ?"]];
-  var KCOL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--sun)"];
+  var KCOL = ["var(--k1)", "var(--k2)", "var(--k3)"];
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function tick() {
     var left = mix.on ? NYMix.leftAt(mixPos()) * 1000 : MIDNIGHT - now(), s = Math.ceil(left / 1000), cl = $("clock"), fin = $("final"), al = $("alert");
@@ -712,7 +711,7 @@ body.sing:has(.final.m60.on) .wall .tv-count{opacity:0}
       pulse(0.5);
     } else {
       fin.className = "final on m10"; document.body.classList.add("show10"); void fin.offsetWidth; fin.classList.add("shk");
-      fin.innerHTML = '<span style="--k:' + KCOL[s % 4] + '">' + s + "</span>";
+      fin.innerHTML = '<span style="--k:' + KCOL[s % 3] + '">' + s + "</span>";
       ring(innerWidth / 2, innerHeight / 2, 1); boost = 1; pulse(1);
       if (s <= 3) rocket();
     }
@@ -769,7 +768,7 @@ body.sing:has(.final.m60.on) .wall .tv-count{opacity:0}
   function ping() { if (link) link.send("ping", { id: me8, a: performance.now(), mix: 1, sp: { c: !!sp, mod: !!(sp && sp.mod), on: progress.playing, name: track ? track.name : "" } }); }
   function newScene(id) {
     var h = NYShow.hash(String(id || Math.random())), b = document.body.dataset; show.song(id || "none"); if (link) link.send("song", {});
-    var ink = ["sun", "white", "c1", "grad", "c2", "sun"][(h >>> 4) % 6]; if (ink === b.ink) ink = ink === "sun" ? "white" : "sun"; b.ink = ink;
+    b.ink = ["c1", "grad"][(h >>> 4) % 2];   // always the colours of the cover, never a fixed one (asked by Louis)
     b.type = ["bold", "italic", "caps", "bold"][(h >>> 8) % 4];
   }
   if (q.get("demo") || q.has("mix")) { window.nyShow = show; window.nyMix = mix; window.nyWatch = function () { return { lite: lite, fps: Math.round(watch.fps), part: +(watch.part || 0).toFixed(2), src: document.querySelector(".bg-vid.on").src.split("/").pop() }; }; }
