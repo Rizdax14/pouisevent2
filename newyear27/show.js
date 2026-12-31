@@ -45,6 +45,8 @@
     };
     var best = 0, bs = 0, b, v;
     for (b = 72; b <= 185; b += 0.5) { v = score(b); if (v > bs) { bs = v; best = b; } }
+    // a single noise in a silent room has no tempo at all: without this, P would be infinite and the search below would never end (screen frozen)
+    if (!best) { this.conf *= 0.8; this.good = 0; if (this.conf < 0.15) this.locked = false; return; }
     var c0 = best; for (b = c0 - 0.6; b <= c0 + 0.6; b += 0.1) { v = score(b); if (v > bs) { bs = v; best = b; } }
     var cur = 60000 / this.period;
     if (this.locked && Math.abs(best / cur - 1) > 0.04) {   // another tempo must win several times in a row

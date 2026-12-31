@@ -202,3 +202,13 @@ test("mix de minuit : temps toujours croissants, chrono et minuit au bon endroit
   for (const d of [63.79, 149.95, 336, 482, 801.07, 919.26]) { const b = m.beatAt(d).b, r = Math.abs(b / 4 - Math.round(b / 4)) * 4; assert.ok(r < 0.06, d + " n'est pas sur le 1 : " + r); }
   assert.deepEqual(m.lines("gala", "[00:13.58] a\n[04:00.00] trop tard").map((l) => l.s), ["a"]);
 });
+
+test("tempo : un seul bruit dans le silence ne bloque pas l'écran, et le tempo est retrouvé ensuite", () => {
+  const { Tempo } = require("./newyear27/show.js"), T = new Tempo();
+  for (let t = 0; t < 9000; t += 16) T.feed(t, t > 4000 && t < 4030 ? 1 : 0, 0);
+  assert.ok(!T.locked && isFinite(T.period));
+  for (let t = 9000; t < 25000; t += 16) { const hit = t % 500 < 16 ? 1 : 0; T.feed(t, hit, hit); }
+  assert.ok(T.locked && Math.abs(60000 / T.period - 120) < 2, "tempo " + 60000 / T.period);
+  for (let t = 25000; t < 40000; t += 16) T.feed(t, t > 34500 && t < 34530 ? 1 : 0, 0);
+  assert.ok(isFinite(T.period) && T.period > 0);
+});
