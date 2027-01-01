@@ -212,3 +212,12 @@ test("tempo : un seul bruit dans le silence ne bloque pas l'écran, et le tempo 
   for (let t = 25000; t < 40000; t += 16) T.feed(t, t > 34500 && t < 34530 ? 1 : 0, 0);
   assert.ok(isFinite(T.period) && T.period > 0);
 });
+
+test("photo gallery: refused without the private key", async () => {
+  for (const body of [{}, { key: "" }, { key: "test-admin-key-123456" }]) {
+    let status = 0;
+    const res = { setHeader() {}, status(s) { status = s; return this; }, json() { return this; } };
+    await photos.gallery({ method: "POST", headers: {}, body }, res);
+    assert.strictEqual(status, 403);
+  }
+});

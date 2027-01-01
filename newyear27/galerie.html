@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Les photos | New Year 27'</title>
+<link rel="stylesheet" href="/newyear27/style.css?v=3">
+<style>
+  .gal{max-width:900px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 12px 130px}
+  .gal h1{margin:0;text-align:center;font-size:30px;text-transform:uppercase}
+  .gal .sub{margin:4px 0 12px;text-align:center;opacity:.75}
+  .hours{position:sticky;top:0;z-index:2;display:flex;gap:8px;overflow-x:auto;padding:10px 0;background:var(--night)}
+  .gal button,.sheet button,.view button{flex:none;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:30px;background:none;color:var(--cream);font:700 16px "Libre Bodoni",serif;cursor:pointer}
+  .hour{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 8px;scroll-margin-top:70px}
+  .hour h2{margin:0;font-size:26px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px}
+  .gal .grid button{position:relative;min-height:0;padding:0;border:0;border-radius:6px;overflow:hidden;aspect-ratio:4/5;background:#2e2f23}
+  .grid img{display:block;width:100%;height:100%;object-fit:cover}
+  .grid button[aria-pressed=true]{outline:4px solid var(--sun);outline-offset:-4px}
+  .grid button[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;background:var(--sun);color:var(--night);font:700 18px/28px sans-serif}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 12px max(12px,env(safe-area-inset-bottom));background:#1c1d15}
+  .sheet p{flex-basis:100%;margin:0;text-align:center;font-size:14px}
+  .sheet .main,.view .main{background:var(--lagoon);color:var(--night);border-color:var(--lagoon)}
+  .view{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;background:#000e}
+  .view img{max-width:100%;max-height:74vh}
+  .view div{display:flex;gap:8px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="gal">
+  <h1>Les photos</h1>
+  <p class="sub" id="sub">Chargement…</p>
+  <nav class="hours" id="hours" aria-label="Heures"></nav>
+  <div id="list"></div>
+</main>
+<div class="sheet" id="sheet" hidden>
+  <p id="msg" hidden></p>
+  <button type="button" id="pick">Choisir des photos</button>
+  <button type="button" id="all" class="main">Tout télécharger</button>
+  <button type="button" id="go" class="main" hidden></button>
+</div>
+<div class="view" id="view" hidden>
+  <img id="big" alt=""><span id="cap"></span>
+  <div><button type="button" id="prev" aria-label="Précédente">‹</button><button type="button" id="save" class="main">Enregistrer</button><button type="button" id="next" aria-label="Suivante">›</button><button type="button" id="close">Fermer</button></div>
+</div>
+<script src="/newyear27/galerie.js?v=1"></script>
+</body>
+</html>
